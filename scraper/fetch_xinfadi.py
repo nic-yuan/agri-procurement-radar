@@ -18,6 +18,11 @@
   python fetch_xinfadi.py --days 1095 --workers 4 --delay 0.6
                                          # 首次建更大历史库，耗时较长；
                                          # 源站有限流，请保持较低并发
+  python fetch_xinfadi.py --since 2023-12-13
+                                         # 补抓往年历史（季节分位数需要 ≥1 年）
+
+注意：本机若开着系统代理，requests 默认会走它，可能间歇性超时。
+本脚本默认先试直连、失败再退回系统代理，可用 --proxy 覆盖。
 
 说明：失败日期不会写入 fetch_log，直接重跑即可断点续传补抓。
 """
@@ -29,7 +34,7 @@ import sqlite3
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -59,6 +64,60 @@ RETRY_BASE_SLEEP = 1.2
 
 PROJECT_ROOT = db.PROJECT_ROOT
 DEFAULT_DB = db.DEFAULT_DB
+
+# 试探连通性用的最小请求体
+_PING_PAYLOAD = {
+    "limit": 1, "current": 1,
+    "pubDateStartTime": "2026-10-21", "pubDateEndTime": "2026-10-21",
+    "prodPcatid": "", "prodCatid": "", "prodName": "",
+}
+
+
+# ---------------------------------------------------------------- 网络层
+
+
+def _ping(session: requests.Session) -> bool:
+    try:
+        resp = session.post(API_URL, data=_PING_PAYLOAD, headers=HEADERS, timeout=15)
+        if resp.status_code != 200:
+            return False
+        return isinstance(resp.json(), dict)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def build_session(mode: str = "auto") -> tuple[requests.Session, str]:
+    """按需选择网络通道。
+
+    实测踩过的坑（2026-12-13）：本机开着系统代理（127.0.0.1:7890），
+    requests 默认 trust_env=True 会走它，间歇性 ReadTimeout，
+    表现为「有的日期能抓、有的日期全挂」——很容易误判成源站限流。
+    所以默认先试直连，直连不通再退回系统代理。
+    """
+    if mode == "none":
+        session = requests.Session()
+        session.trust_env = False
+        return session, "直连（已禁用系统代理）"
+    if mode == "env":
+        session = requests.Session()
+        session.trust_env = True
+        return session, "系统环境代理"
+    if mode != "auto":
+        session = requests.Session()
+        session.trust_env = False
+        session.proxies = {"http": mode, "https": mode}
+        return session, "指定代理 %s" % mode
+
+    for trust_env, label in ((False, "直连（已禁用系统代理）"),
+                             (True, "系统环境代理")):
+        session = requests.Session()
+        session.trust_env = trust_env
+        if _ping(session):
+            return session, label
+
+    session = requests.Session()
+    session.trust_env = True
+    return session, "系统环境代理（连通性未验证）"
 
 
 # ---------------------------------------------------------------- 工具函数
@@ -166,8 +225,12 @@ def write_day(conn: sqlite3.Connection, day: date, records: list[tuple]) -> None
 def main() -> int:
     parser = argparse.ArgumentParser(description="抓取新发地农产品批发价格")
     parser.add_argument("--days", type=int, default=90, help="回溯天数，默认 90（约 3 个月）")
+    parser.add_argument("--since", help="从该日期起抓到昨天（YYYY-MM-DD），用于补抓往年历史")
     parser.add_argument("--workers", type=int, default=4, help="并发线程数，默认 4")
     parser.add_argument("--delay", type=float, default=0.6, help="单线程请求间隔秒数，源站有限流，默认 0.6s")
+    parser.add_argument("--proxy", default="auto",
+                        help="网络通道：auto=先直连再退回系统代理（默认）/ none=强制直连 / env=强制系统代理 / URL=指定代理")
+    parser.add_argument("--dry-run", action="store_true", help="只显示计划抓取的天数，不真正抓取")
     parser.add_argument("--db", type=str, default=str(DEFAULT_DB), help="SQLite 数据库路径")
     args = parser.parse_args()
 
@@ -176,11 +239,31 @@ def main() -> int:
     done = get_done_dates(conn)
 
     today = date.today()
-    targets = [today - timedelta(days=i) for i in range(0, args.days)]
+    if args.since:
+        try:
+            start = datetime.strptime(args.since, "%Y-%m-%d").date()
+        except ValueError:
+            print("[x] --since 需要 YYYY-MM-DD 格式")
+            return 2
+        if start >= today:
+            print("[x] --since 必须早于今天")
+            return 2
+        targets = [start + timedelta(days=i) for i in range((today - start).days)]
+    else:
+        targets = [today - timedelta(days=i) for i in range(0, args.days)]
     pending = [d for d in targets if d.isoformat() not in done]
 
     print(f"[*] 数据库: {db_path}")
-    print(f"[*] 目标天数: {args.days}，已完成: {len(targets) - len(pending)}，待抓取: {len(pending)}")
+    print(f"[*] 目标区间: {targets[0]} ~ {targets[-1]}（{len(targets)} 天），"
+          f"已完成: {len(targets) - len(pending)}，待抓取: {len(pending)}")
+    if len(pending) > 200:
+        est = len(pending) / max(args.workers, 1) * (args.delay + 0.8)
+        print(f"[*] 预计耗时约 {est/60:.0f} 分钟（估算，与实际网络有关）")
+
+    if args.dry_run:
+        print("[*] --dry-run：仅预览，未抓取")
+        conn.close()
+        return 0
 
     if not pending:
         print("[✓] 无新增数据，抓取已最新")
@@ -189,7 +272,8 @@ def main() -> int:
 
     ok, fail = 0, 0
     failed_dates: list[str] = []
-    session = requests.Session()
+    session, transport = build_session(args.proxy)
+    print(f"[*] 网络通道: {transport}")
 
     def worker(day: date):
         return day, fetch_one_day(session, day)
