@@ -19,6 +19,7 @@ from __future__ import annotations
 import sqlite3
 import statistics
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -92,6 +93,7 @@ class TimingAdvice:
     season_sample: int = 0           # 往年同期可比样本数
     mode: str = "hist"               # season=含同期基准 / hist=仅全历史基准
     confidence: str = "低"            # 结论可信度：高 / 中 / 低
+    momentum_stale: bool = False      # 近 7 日价格未变动，动量项已从评分中剔除
 
 
 @dataclass
@@ -326,10 +328,23 @@ def analyze_timing(
         q_season_eff = q_hist
         mode = "hist"
 
+    # 数据实测：约 2/3 的品种近 7 日价格完全不变（源站 0.1 元粒度 +
+    # 低价品种分辨率不足 + 源站不天天改价）。此时动量恒为 0，
+    # 若仍按 0.20/0.35 加权，等于给所有这类品种加一个常数，既不区分、
+    # 又会把分数整体拉向中间。故识别为 stale 后把动量权重按原比例并入其余维度。
+    tail7 = [p.price for p in series[-7:]]
+    momentum_stale = len(tail7) == 7 and len(set(tail7)) == 1
+
     if mom7 is None:
         momentum_term = 0.5
     else:
         momentum_term = 0.5 + max(-0.5, min(0.5, mom7 / 30.0))
+
+    if momentum_stale and w_mom > 0:
+        base = w_season + w_hist
+        if base > 0:
+            w_season, w_hist = w_season / base, w_hist / base
+        w_mom = 0.0
 
     score = w_season * q_season_eff + w_hist * q_hist + w_mom * momentum_term
     score = max(0.0, min(1.0, score))
@@ -342,6 +357,8 @@ def analyze_timing(
 
     # ---- 理由生成：用最显著的那条信号 ----
     reason = _build_reason(q_season, vs_season, q_hist, vs_hist, mom7, yoy, level, mode)
+    if momentum_stale:
+        reason = reason + "；近 7 日价格未变动，动量项已剔除"
 
     if mode == "season":
         confidence = "高" if len(season) >= 100 else "中"
@@ -369,7 +386,76 @@ def analyze_timing(
         season_sample=len(season),
         mode=mode,
         confidence=confidence,
+        momentum_stale=momentum_stale,
     )
+
+
+def locate_price(
+    series: list[PricePoint],
+    my_price: float,
+    prod_name: str = "",
+    prod_cat: str = "",
+    unit: str = "斤",
+    place: str = "",
+) -> dict:
+    """把「我的到货价」定位到行情分布上。
+
+    为什么要这个函数：目标用户是生鲜电商品类采购，他们的到货价来自自有供应商，
+    与新发地行情不是同一个价。直接把行情的「采购倍数」甩给他，是错位的；
+    正确的用法是——**拿他的价去查行情分布，得到一个外部参照位置**。
+
+    前提假设（必须向用户说明）：你的价与行情价同向同幅波动。
+    若你的供应商定价机制与行情脱钩，这个位置就没有意义。
+    """
+    if my_price is None or my_price <= 0:
+        raise ValueError("my_price 必须为正数")
+    prices = [p.price for p in series]
+    if len(prices) < 30:
+        return {"ok": False, "error": "该品种行情样本不足 30 天，无法定位"}
+
+    quantile = percentile_rank(prices, my_price)
+    med = statistics.median(prices)
+    lo, hi = min(prices), max(prices)
+    vs_med = ((my_price - med) / med * 100.0) if med else None
+    vs_latest = ((my_price - prices[-1]) / prices[-1] * 100.0) if prices[-1] else None
+
+    # 分位数在「超出历史区间」时会饱和成 0% 或 100%，此时必须说明，
+    # 否则 2.35 与 2.30（差 2%）也会被显示成「100% 分位、高位、减量 0.6×」，
+    # 让人误以为相对位置极端，实际只是刚好越过历史最高值。
+    out_of_range = None
+    if my_price > hi:
+        out_of_range = "above"
+    elif my_price < lo:
+        out_of_range = "below"
+
+    level, action, mult = "正常", "按常规量采购", 1.00
+    for threshold, lvl, act, m in LEVELS:
+        if quantile < threshold:
+            level, action, mult = lvl, act, m
+            break
+
+    return {
+        "ok": True,
+        "prod_name": prod_name,
+        "prod_cat": prod_cat,
+        "unit": unit,
+        "place": place,
+        "my_price": round(my_price, 2),
+        "market_median": round(med, 2),
+        "market_latest": round(prices[-1], 2),
+        "market_min": round(lo, 2),
+        "market_max": round(hi, 2),
+        "out_of_range": out_of_range,
+        "vs_market_latest_pct": round(vs_latest, 1) if vs_latest is not None else None,
+        "vs_market_median_pct": round(vs_med, 1) if vs_med is not None else None,
+        "my_quantile": round(quantile, 3),
+        "level": level,
+        "action": action,
+        "buy_multiplier": mult,
+        "sample_days": len(series),
+        "caveat": "按行情分布定位，不是你在自己渠道里的真实相对价；"
+                  "仅当你的到货价与行情价同向波动时才成立",
+    }
 
 
 def _build_reason(
@@ -418,6 +504,52 @@ def _build_reason(
     return text
 
 
+def _publish_weekday_profile(series: list[PricePoint]) -> dict[int, float]:
+    """该品种在每个星期几的发布频率（相对最频繁那天，0~1）。
+
+    实测背景：水产在周六、周日完全不发布（90 天里缺的 26 天 = 13 个周六 + 13 个周日）。
+    用自然日判断断点，会把这种「源站固定休市」误当成数据缺口。
+    """
+    counts = Counter(p.day.weekday() for p in series)
+    if not counts:
+        return {}
+    peak = max(counts.values())
+    return {wd: cnt / peak for wd, cnt in counts.items()}
+
+
+def _typical_gap(series: list[PricePoint]) -> float:
+    """相邻报价的典型间隔（中位数），用于判断该品种本身是不是低频发布。"""
+    gaps = [(b.day - a.day).days for a, b in zip(series, series[1:]) if b.day > a.day]
+    return statistics.median(gaps) if gaps else 1.0
+
+
+def _is_real_gap(
+    profile: dict[int, float],
+    typical_gap: float,
+    prev_day: date,
+    cur_day: date,
+    max_gap: int = MAX_GAP_DAYS,
+) -> bool:
+    """相邻两个报价之间是否为「真断点」。
+
+    - 间隔未超过 max_gap → 不是断点。
+    - 该品种本身就是低频发布（典型间隔已超过 max_gap）→ 保持原判据，一律视为断点，
+      避免把「三天一报」的粮油类硬解成日频涨跌。
+    - 否则逐个检查缺失日：只要有一个缺失日落在该品种通常发布的那几个星期几上，
+      就是真断点；全部落在从不发布的星期几上，则视为正常休市。
+    """
+    gap = (cur_day - prev_day).days
+    if gap <= max_gap:
+        return False
+    if typical_gap > max_gap:
+        return True
+    for offset in range(1, gap):
+        weekday = (prev_day + timedelta(days=offset)).weekday()
+        if profile.get(weekday, 0.0) >= 0.5:
+            return True
+    return False
+
+
 def detect_alerts(
     series: list[PricePoint],
     prod_name: str = "",
@@ -447,6 +579,8 @@ def detect_alerts(
         return []
 
     alerts: list[VolatilityAlert] = []
+    profile = _publish_weekday_profile(series)
+    typical_gap = _typical_gap(series)
 
     # 只扫描最近 scan_days 天：更早的异动决策窗口已过，对当下采购无意义
     scan_start = max(1, len(series) - scan_days)
@@ -455,8 +589,9 @@ def detect_alerts(
         if prev.price <= 0:
             continue
         # 相邻记录跨天过多说明中间缺数据，此时「日涨跌」实为多日累计涨跌，
-        # 与正常日频涨跌不同口径，直接剔除以免误报。
-        if (cur.day - prev.day).days > MAX_GAP_DAYS:
+        # 与正常日频涨跌不同口径，直接剔除以免误报。缺口判定按发布日历，
+        # 不按自然日（水产周末不发，节假日整段休市）。
+        if _is_real_gap(profile, typical_gap, prev.day, cur.day):
             continue
 
         change = (cur.price - prev.price) / prev.price * 100.0
@@ -465,7 +600,7 @@ def detect_alerts(
         rets = [
             (b.price - a.price) / a.price * 100.0
             for a, b in zip(lookback, lookback[1:])
-            if a.price > 0 and (b.day - a.day).days <= MAX_GAP_DAYS
+            if a.price > 0 and not _is_real_gap(profile, typical_gap, a.day, b.day)
         ]
 
         z: float | None = None
