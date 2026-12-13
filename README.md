@@ -46,6 +46,14 @@ python scraper/fetch_xinfadi.py      # 首次建库（近三个月）
 uvicorn api.server:app --port 8000   # 打开 http://127.0.0.1:8000
 ```
 
+看板三个页签：**采购时机建议 / 异常波动预警 / 到货价定位**。
+
+界面上刻意把「这份结论是用什么基准算的」摊开：
+
+- 页面顶部有**口径横幅**：季节基准生效时显示 `n/N 个品种使用同期基准`，全部降级时会明确警告「不是往年同期的位置」；
+- 每张卡片右上角标 `同期基准`／`仅全历史`，价格冻结的再标 `动量冻结`；
+- 「到货价定位」页签让你填自己的到货价，返回它在行情里的分位、行情区间与参考动作，并附上饱和与粒度噪声提示。
+
 ---
 
 ## 数据源
@@ -92,7 +100,8 @@ agri-procurement-radar/
 │   └── server.py          # FastAPI 服务
 ├── scraper/
 │   ├── db.py              # 表结构、单位换算规则（抓取端与分析端共用）
-│   └── fetch_xinfadi.py   # 抓取器：并发 / 重试 / 断点续传
+│   ├── fetch_xinfadi.py   # 抓取器：并发 / 重试 / 断点续传 / 网络通道自适应
+│   └── backfill_season.py # 补抓往年同期窗口（季节分位数前提）
 ├── web/index.html         # 前端看板
 ├── data/agri.db           # SQLite 价格库（不进版本库）
 ├── tests/test_analytics.py
@@ -107,6 +116,7 @@ agri-procurement-radar/
 | `GET /api/advisories?cat=&level=&limit=` | 采购时机建议（默认便宜优先） |
 | `GET /api/alerts?cat=&severity=&limit=` | 异常波动预警 |
 | `GET /api/series?name=&days=` | 单品种走势 + 决策结论 |
+| `GET /api/locate?name=&price=` | **把你的到货价定位到行情分布**（返回分位、区间、饱和提示） |
 | `GET /api/products?cat=&min_days=` | 品种清单与数据完备度 |
 | `GET /api/refresh` | 强制刷新缓存 |
 | `GET /api/health` | 健康检查 |
@@ -139,15 +149,20 @@ agri-procurement-radar/
 所以必须先更新当期数据，再按新锚点补历史；反过来补，窗口会对不上。
 
 ```bash
+# 第 0 步：先看清要抓哪些天，不联网
+python scraper/fetch_xinfadi.py --since 2026-10-22 --dry-run
+python scraper/backfill_season.py --dry-run
+
 # 第 1 步：先补当期（例：库内停在 2026-10-21，补到昨天）
-python scraper/fetch_xinfadi.py --since 2026-10-22
+python scraper/fetch_xinfadi.py --since 2026-10-22 --workers 4 --delay 0.3
 
-# 第 2 步：确认最新日期
-python -c "import sqlite3;print(sqlite3.connect('data/agri.db').execute('select max(pub_date) from prices').fetchone()[0])"
-
-# 第 3 步：按新锚点补往年同期窗口（3 年 × 43 天；用 --since 会抓整段，量大）
-#   若只想验证季节逻辑，抓两年同期各 22 天即可（约 44 次请求）
+# 第 2 步：再按新锚点补往年同期窗口（默认 3 年 × ±21 天 = 129 天）
+python scraper/backfill_season.py --years 3 --workers 4 --delay 0.3
 ```
+
+`backfill_season.py` 会自己读「库里最新有数据的日子」当锚点，跳过已抓日期，可反复重跑。
+用 `--years 2` 只补两年也能让季节判据生效，但同期样本只有 ~86 个，
+置信度到不了「高」（阈值 ≥100）；要「高」就补 3 年。
 
 注意事项：
 
@@ -192,3 +207,13 @@ python -m unittest discover -s tests -v
 | 8 | 新增 `--since YYYY-MM-DD` | 补抓往年历史区间，配合 `--dry-run` 可先看计划 |
 | 9 | 去重 + 自然键唯一索引 | `db.init_db()` 自动清理 8 字段全等的重复行（实测 36 行），并建 `uq_prices_natural`；同名不同价的记录保留 |
 | 10 | 实测验证季节基准 | 临时库补抓两年同期 44 天 → **44/44 成功，57/58 品种切到 season 模式**，季节样本 30–44 |
+
+### 2026-12-14 · 补历史脚本 + 交互界面
+
+| # | 改动 | 说明 |
+|---|---|---|
+| 11 | 新增 `scraper/backfill_season.py` | 单独补齐「往年同期窗口」：锚点取库内最新日期，按年补 ±21 天，跳过已抓日期，可重跑。比抓满三年省一个数量级 |
+| 12 | 看板新增「到货价定位」页签 | 填品种 + 自己的到货价 → 返回行情分位、行情区间、参考动作，并给出饱和/粒度噪声提示 |
+| 13 | 后端新增 `GET /api/locate` | 对应 `locate_price()`，参数校验与 404/400 语义 |
+| 14 | 界面摊开口径 | 顶部**口径横幅**（季节基准生效进度）、卡片标 `同期基准`／`仅全历史`／`动量冻结`，不再让用户猜这结论是按什么算的 |
+| 15 | 新增 `tests/test_backfill.py` | 覆盖同期窗口的宽度、去重、闰日、锚点取值 |

@@ -25,8 +25,11 @@ from fastapi.staticfiles import StaticFiles
 import db
 from analytics import (
     DEFAULT_DB,
+    get_latest_meta,
     get_series_json,
     list_products,
+    load_series,
+    locate_price,
     scan_all,
 )
 
@@ -36,7 +39,7 @@ WEB_DIR = PROJECT_ROOT / "web"
 app = FastAPI(
     title="农产品采购决策台",
     description="面向生鲜电商采购岗的农产品价格波动决策工具",
-    version="1.0.0",
+    version="1.2.0",
 )
 
 # ------------------------------------------------------------ 扫描结果缓存
@@ -125,6 +128,31 @@ def api_series(
         return get_series_json(DEFAULT_DB, name, days=days)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"查询失败: {exc}") from exc
+
+
+@app.get("/api/locate")
+def api_locate(
+    name: str = Query(..., description="品种名称，如 番茄"),
+    price: float = Query(..., gt=0, description="你的到货价（元/斤）"),
+):
+    """把用户的到货价定位到行情分布上。
+
+    目标用户是生鲜电商品类采购，到货价来自自有供应商，与新发地行情不是同一个价。
+    这里不改判「该买多少」，只回答「你的价在行情里算什么位置」，
+    并明确带上「仅当你与行情同向波动时才成立」的前提。
+    """
+    conn = db.connect(readonly=True)
+    try:
+        series = load_series(conn, name)
+        if not series:
+            raise HTTPException(status_code=404, detail=f"库里没有品种「{name}」")
+        unit, place = get_latest_meta(conn, name)
+    finally:
+        conn.close()
+    try:
+        return locate_price(series, price, prod_name=name, unit=unit, place=place)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/refresh")

@@ -171,11 +171,45 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
 .empty{text-align:center;padding:60px;color:var(--sub);font-size:14px}
 .foot{margin:36px 0 24px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--sub);line-height:1.7}
 
+/* ---------------- 口径横幅 + 基准标记 ---------------- */
+.caliber{
+  background:var(--warn-soft);border:1px solid #f3d9a4;border-radius:10px;
+  padding:11px 14px;font-size:12.5px;color:#7c4a03;line-height:1.65;margin-bottom:18px;
+}
+.caliber.ok{background:var(--brand-soft);border-color:#bfe3d6;color:#0b5c46}
+.caliber b{font-weight:650}
+.tag{
+  display:inline-block;padding:1px 6px;border-radius:4px;font-size:10.5px;
+  font-weight:600;margin-left:6px;vertical-align:middle;letter-spacing:.2px;
+}
+.t-season{background:var(--brand-soft);color:var(--brand)}
+.t-hist{background:#eef2f6;color:#57606a}
+.t-stale{background:var(--warn-soft);color:#92400e}
+
+/* ---------------- 到货价定位 ---------------- */
+.locbox{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+.locform{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.locform input{
+  border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13.5px;
+  font-family:inherit;color:var(--text);background:#fff;
+}
+.locform input#locName{width:220px}
+.locform input#locPrice{width:200px}
+.locform input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.lochint{font-size:12.5px;color:var(--sub);margin-top:12px;line-height:1.7}
+.locres{margin-top:18px;display:none}
+.locres.on{display:block}
+.locgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.locnote{font-size:12.5px;color:#7c4a03;background:var(--warn-soft);border-radius:8px;padding:10px 13px;line-height:1.65}
+.loccaveat{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.65;border-top:1px solid #f0f3f6;padding-top:12px}
+
 @media (max-width:900px){
   .stats{grid-template-columns:repeat(2,1fr)}
   .kpis{grid-template-columns:repeat(2,1fr)}
+  .locgrid{grid-template-columns:repeat(2,1fr)}
   .arow{flex-wrap:wrap}
   .amsg{min-width:100%;order:4}
+  .locform input#locName,.locform input#locPrice{width:100%}
 }
 </style>
 </head>
@@ -206,9 +240,12 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
     <div class="stat"><div class="k">波动预警</div><div class="v v-warn" id="s4">—</div></div>
   </section>
 
+  <div class="caliber" id="caliber" style="display:none"></div>
+
   <nav class="tabs">
     <button class="tab on" data-tab="timing">采购时机建议<span class="n" id="n1">0</span></button>
     <button class="tab" data-tab="alerts">异常波动预警<span class="n" id="n2">0</span></button>
+    <button class="tab" data-tab="locate">到货价定位</button>
   </nav>
 
   <section id="panel-timing">
@@ -221,9 +258,26 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
     <div class="alist" id="g2"><div class="loading">正在加载…</div></div>
   </section>
 
+  <section id="panel-locate" style="display:none">
+    <div class="locbox">
+      <div class="locform">
+        <input id="locName" list="prodList" placeholder="品种，如 番茄" autocomplete="off">
+        <datalist id="prodList"></datalist>
+        <input id="locPrice" type="number" step="0.01" min="0.01" placeholder="你的到货价（元/斤）">
+        <button class="btn btn-primary" id="locBtn">定位</button>
+      </div>
+      <div class="lochint">
+        你的到货价来自自有供应商，和新发地行情不是同一个价。这里不回答「该买多少」，
+        只回答「<b>你的价在行情里算什么位置</b>」。前提：你的价与行情同向波动。
+      </div>
+      <div class="locres" id="locRes"></div>
+    </div>
+  </section>
+
   <div class="foot">
     <div><b>数据来源：</b>北京新发地市场官方价格发布（日频，含最低/最高/均价、产地）。数据为批发端大宗交易均价，实际采购价会因规格、账期、物流、损耗等因素高于该值。</div>
-    <div><b>方法说明：</b>时机判断以「往年同期 ±21 天」的季节分位数为主判据（权重 50%），全历史分位数（30%）与近 7 日动量（20%）为辅；预警采用相对品种自身波动率的 Z-score 自适应阈值。本工具不做价格预测，仅回答「当前价格处于历史什么位置」。</div>
+    <div><b>方法说明：</b>时机判断以「往年同期 ±21 天」的季节分位数为主判据（权重 50%），全历史分位数（30%）与近 7 日动量（20%）为辅。<b>季节基准依赖往年同期数据</b>：样本不足时会自动降级为「近 90 天滚动」，并在每张卡片上标注「仅全历史」；价格连续 7 日未变动时，动量项不提供信息量，会自动剔除并在卡片上标注「动量冻结」。预警采用相对品种自身波动率的 Z-score 自适应阈值。本工具不做价格预测，仅回答「当前价格处于历史什么位置」。</div>
+    <div><b>到货价定位：</b>把你的到货价映射到行情分布上，得到的是<b>外部参照位置</b>，不是你在自己渠道里的真实相对价；仅当你的到货价与行情同向波动时才成立。</div>
     <div><b>免责：</b>输出结论仅供参考，不构成采购决策依据，请结合自身库存、损耗率与销售节奏综合判断。</div>
   </section>
 
@@ -278,6 +332,15 @@ function barColor(level){
   return '#cbd5e1';
 }
 
+// 把「这份结论是用什么基准算的」摊开给人看，而不是藏在 reason 里
+function modeTag(a){
+  const base = a.mode==='season'
+    ? '<span class="tag t-season">同期基准</span>'
+    : '<span class="tag t-hist">仅全历史</span>';
+  const stale = a.momentum_stale ? '<span class="tag t-stale">动量冻结</span>' : '';
+  return base + stale;
+}
+
 function renderFilters(el, active, onPick){
   el.innerHTML = CATS.map(c =>
     `<button class="chip${c.key===active?' on':''}" data-k="${c.key}">${c.label}</button>`
@@ -295,7 +358,7 @@ function renderAdvisories(items){
       <div class="bar" style="background:${barColor(a.level)}"></div>
       <div class="top">
         <div>
-          <div class="pname">${a.prod_name}</div>
+          <div class="pname">${a.prod_name}${modeTag(a)}</div>
           <div class="pmeta">${a.prod_cat}${a.place?' · 产地 '+a.place:''}</div>
         </div>
         <span class="badge ${badgeClass(a.level)}">${a.level}</span>
@@ -358,6 +421,30 @@ async function loadData(){
 
     applyFilter();
     applyAlertFilter();
+
+    // 口径横幅：告诉用户这批结论用的是季节基准还是降级基准
+    const seasonN = all.filter(a=>a.mode==='season').length;
+    const staleN  = all.filter(a=>a.momentum_stale).length;
+    const cal = $('caliber');
+    cal.style.display = '';
+    if(seasonN === 0){
+      cal.className = 'caliber';
+      cal.innerHTML = `<b>当前为降级口径：</b>0/${all.length} 个品种有往年同期样本，
+        所有结论按「近 90 天滚动」计算，<b>不是「往年同期的位置」</b>。
+        ${staleN?`另有 ${staleN} 个品种近 7 日价格未变动，动量项已剔除。`:''}
+        补齐往年同期窗口后自动切换为同期基准。`;
+    }else{
+      cal.className = 'caliber ok';
+      cal.innerHTML = `<b>口径：</b>${seasonN}/${all.length} 个品种使用「往年同期 ±21 天」季节基准判断；
+        ${all.length - seasonN} 个仍是降级模式${staleN?`；${staleN} 个品种因价格冻结已剔除动量项`:''}。`;
+    }
+
+    // 品种下拉（到货价定位用）
+    try{
+      const pr = await fetch('/api/products?min_days=60').then(r=>r.json());
+      $('prodList').innerHTML = (pr.items||[])
+        .map(p=>`<option value="${p.prod_name}">${p.prod_cat}</option>`).join('');
+    }catch(e){}
 
     // 数据日期
     const meta = await fetch('/api/meta').then(r=>r.json());
@@ -464,8 +551,57 @@ document.querySelectorAll('.tab').forEach(t=>{
     const k = t.dataset.tab;
     $('panel-timing').style.display = k==='timing'?'':'none';
     $('panel-alerts').style.display = k==='alerts'?'':'none';
+    $('panel-locate').style.display = k==='locate'?'':'none';
   };
 });
+
+// ---------------- 到货价定位 ----------------
+async function doLocate(){
+  const name = $('locName').value.trim();
+  const price = parseFloat($('locPrice').value);
+  const box = $('locRes');
+  box.className = 'locres on';
+  if(!name){ box.innerHTML = '<div class="locnote">先填品种名，例如 番茄</div>'; return; }
+  if(!(price > 0)){ box.innerHTML = '<div class="locnote">填一个大于 0 的到货价</div>'; return; }
+  box.innerHTML = '<div class="loading" style="padding:28px">定位中…</div>';
+  try{
+    const resp = await fetch(`/api/locate?name=${encodeURIComponent(name)}&price=${price}`);
+    const r = await resp.json();
+    if(!resp.ok) throw new Error(r.detail || '查询失败');
+    if(!r.ok){ box.innerHTML = `<div class="locnote">${r.error}</div>`; return; }
+
+    const diff = r.vs_market_latest_pct;
+    let note = '';
+    if(r.out_of_range === 'above'){
+      note = `你的价超出该品种 ${r.sample_days} 天行情最高价（${r.market_max}），分位已饱和为 100%——
+              实际只比最高价高 ${diff>0?'+':''}${diff}%，别读成「贵很多」。`;
+    }else if(r.out_of_range === 'below'){
+      note = `你的价低于行情最低价（${r.market_min}），分位饱和为 0%——这是好消息，但相对位置同样不精确。`;
+    }else if(Math.abs(diff) < 5){
+      note = `你与行情最新价差不足 5%，而源站报价粒度 0.1 元，这个差距可能只是粒度噪声，别据此调整采购量。`;
+    }
+
+    box.innerHTML = `
+      <div class="locgrid">
+        <div class="lockpi"><div class="k">你的到货价</div>
+          <div class="v">${r.my_price}<span style="font-size:12px;color:var(--muted)"> 元/${r.unit}</span></div></div>
+        <div class="lockpi"><div class="k">行情分位</div><div class="v">${q(r.my_quantile)}</div></div>
+        <div class="lockpi"><div class="k">行情区间</div><div class="v" style="font-size:15px">${r.market_min} ~ ${r.market_max}</div></div>
+        <div class="lockpi"><div class="k">参考动作</div><div class="v" style="font-size:15px;color:var(--brand)">${r.buy_multiplier.toFixed(2)}x</div></div>
+      </div>
+      <div style="font-size:13.5px;margin-bottom:12px">
+        <b>${r.action}</b>
+        <span style="color:var(--muted)">　行情中位 ${r.market_median} · 最新 ${r.market_latest} · 样本 ${r.sample_days} 天</span>
+      </div>
+      ${note ? `<div class="locnote">${note}</div>` : ''}
+      <div class="loccaveat">⚠️ ${r.caveat}</div>`;
+  }catch(e){
+    box.innerHTML = `<div class="locnote">${e.message}</div>`;
+  }
+}
+$('locBtn').onclick = doLocate;
+$('locPrice').addEventListener('keydown', e=>{ if(e.key==='Enter') doLocate(); });
+$('locName').addEventListener('keydown', e=>{ if(e.key==='Enter') doLocate(); });
 
 document.querySelectorAll('.rb').forEach(b=>{
   b.onclick = () => {
