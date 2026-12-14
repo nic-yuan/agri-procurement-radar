@@ -81,6 +81,32 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
 }
 .caliber.ok{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
 
+/* ---------------- 怎么读 / 已知局限 ---------------- */
+.guide{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:0;
+  margin-top:22px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+}
+.guide .g{padding:11px 16px 12px 0}
+.guide .g+.g{border-left:1px solid var(--line);padding-left:18px}
+.guide .gk{font-size:10.5px;color:var(--sub);letter-spacing:.06em;margin-bottom:5px}
+.guide .gv{font-size:12.5px;color:var(--muted);line-height:1.72}
+.limits{margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.limits summary{
+  cursor:pointer;font-size:12px;color:var(--muted);list-style:none;
+  display:flex;align-items:center;gap:6px;padding:8px 0;
+}
+.limits summary::-webkit-details-marker{display:none}
+.limits summary:before{content:"▸";color:var(--sub);font-size:10px;transition:transform .15s}
+.limits[open] summary:before{transform:rotate(90deg)}
+.limits summary:hover{color:var(--text)}
+.lim-body{font-size:12px;color:var(--muted);line-height:1.8;padding:2px 0 8px 16px}
+.lim-body b{color:var(--text);font-weight:600}
+.lim-body li{margin-left:16px;margin-top:3px}
+@media (max-width:820px){
+  .guide{grid-template-columns:1fr}
+  .guide .g+.g{border-left:none;border-top:1px solid var(--line);padding-left:0}
+}
+
 /* ============ toolbar ============ */
 .toolbar{position:sticky;top:60px;z-index:50;background:var(--bg);padding:14px 0 12px;border-bottom:1px solid var(--line);margin-bottom:18px}
 .tb-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -244,6 +270,38 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
     </div>
   </section>
 
+  <section class="guide">
+    <div class="g">
+      <div class="gk">这是什么</div>
+      <div class="gv">把北京新发地的每日批发行情，翻译成「这个价贵不贵、该买多少」的采购动作。不做价格预测。</div>
+    </div>
+    <div class="g">
+      <div class="gk">给谁用</div>
+      <div class="gv">生鲜电商的品类采购 / 计划岗——蔬菜、水果、水产线上，每天要定明日采购量与锁价的人。</div>
+    </div>
+    <div class="g">
+      <div class="gk">怎么读</div>
+      <div class="gv">
+        分位 0% = 处在历史最便宜一端，100% = 最贵；倍数 1.40× = 建议比常规量多买四成；<br>
+        「同期基准」= 用往年同期判断，「仅全历史」= 数据不足的降级口径。
+      </div>
+    </div>
+  </section>
+
+  <details class="limits">
+    <summary>已知局限与数据说明</summary>
+    <div class="lim-body">
+      <b>数据</b>：北京新发地批发市场日频均价，含最低/最高/均价与产地。批发端大宗价，<b>实际采购价会因规格、账期、物流、损耗高于该值</b>。
+      <ul>
+        <li>源站报价粒度 <b>0.1 元</b>；1–3 元的品种要 3–10% 波动才跳一格，差异 &lt;5% 可能只是粒度噪声。</li>
+        <li>水产在周末不发布，所以缺口不等于数据丢失。</li>
+        <li>约 70% 的品种近 7 日价格未变动，这类品种的动量项已被剔除（卡片标注「动量冻结」）。</li>
+      </ul>
+      <b>方法</b>：时机 = 0.5×季节分位（往年同期 ±21 天）+ 0.3×全历史分位 + 0.2×近 7 日动量；季节样本 &lt;20 条时降级为「近 90 天滚动」。预警用相对品种自身波动率的 Z-score 自适应阈值。
+      <br><b>边界</b>：不做价格预测；不接采购系统；到货价定位是「外部参照位置」，仅当你与行情同向波动时成立。
+    </div>
+  </details>
+
   <div class="toolbar">
     <div class="tb-row">
       <div class="search">
@@ -322,7 +380,7 @@ const CATS = [
 ];
 
 const S = {
-  all: [], alerts: [], meta: null,
+  all: [], alerts: [], meta: null, builtAt: null,
   series: {}, season: {}, ladder: {},
   cat: '', lvl: '', q: '', sort: 'q-asc',
   shown: 120, cur: null, chart: null, distChart: null
@@ -398,6 +456,7 @@ async function boot() {
       data = { meta: meta.meta, advisories: adv.items, alerts: alr.items, series: {}, season: {}, ladder: {} };
     }
     S.meta = data.meta;
+    S.builtAt = data.built_at || null;
     S.all = data.advisories || [];
     S.alerts = data.alerts || [];
     S.series = data.series || {};
@@ -415,7 +474,18 @@ async function boot() {
 
 function renderHeader() {
   const m = S.meta || {};
-  $('range').innerHTML = `数据截至 <b>${esc(m.last_date || '—')}</b><br>${m.product_count || 0} 品种 · ${(m.record_count || 0).toLocaleString()} 条`;
+  const builtTxt = S.builtAt ? String(S.builtAt).slice(5, 16) : '—';
+  $('range').innerHTML = `数据截至 <b>${esc(m.last_date || '—')}</b><br>构建于 ${esc(builtTxt)} · ${m.product_count || 0} 品种`;
+
+  // 数据新鲜度：超过 7 天就在口径横幅上明说，避免"看起来像活站、其实是旧快照"
+  let staleDays = 0;
+  if (S.builtAt) {
+    const t = new Date(String(S.builtAt).replace(/-/g, '/')).getTime();
+    if (!isNaN(t)) staleDays = Math.floor((Date.now() - t) / 86400000);
+  }
+  const staleNote = staleDays >= 7
+    ? `　<b>⚠ 本页是 ${staleDays} 天前的快照，数据已偏旧</b>`
+    : '';
   const seasonN = S.all.filter(a => a.mode === 'season').length;
   const staleN = S.all.filter(a => a.momentum_stale).length;
   const lowN = S.all.filter(a => a.level === '低位' || a.level === '偏低').length;
@@ -431,10 +501,10 @@ function renderHeader() {
   cal.style.display = '';
   if (seasonN === 0) {
     cal.className = 'caliber';
-    cal.innerHTML = `<b>降级口径</b>：0/${S.all.length} 个品种有往年同期样本，所有结论按「近 90 天滚动」计算，不是「往年同期的位置」。`;
+    cal.innerHTML = `<b>降级口径</b>：0/${S.all.length} 个品种有往年同期样本，所有结论按「近 90 天滚动」计算，不是「往年同期的位置」。${staleNote}`;
   } else {
     cal.className = 'caliber ok';
-    cal.innerHTML = `<b>口径</b>：${seasonN}/${S.all.length} 个品种使用「往年同期 ±21 天」季节基准；${staleN} 个品种价格连续 7 日未变动，动量项已剔除。`;
+    cal.innerHTML = `<b>口径</b>：${seasonN}/${S.all.length} 个品种使用「往年同期 ±21 天」季节基准；${staleN} 个品种价格连续 7 日未变动，动量项已剔除。${staleNote}`;
   }
 }
 
