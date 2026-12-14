@@ -1,6 +1,46 @@
-/* Variant 2 · Editorial
+/* ============================================================================
+   Editorial · 全站统一主题（跨项目复用）
+   ----------------------------------------------------------------------------
    参考：Stripe Press / 严肃财经媒体的数据版式
-   要点：衬线标题、暖纸底、无卡片框（用 hairline 分隔）、大留白、砖红唯一强调 */
+   判决：衬线标题 + 暖纸底 + hairline 分隔 + 无框无影 + 砖红唯一强调
+
+   【使用方式】
+     <link rel="stylesheet" href="themes/editorial.css">
+     必须排在页面基础 <style> **之后**（否则布局规则被基础样式覆盖，
+     会出现"配色生效、布局没生效"的半生效现象）。
+     构建单文件时由 build_demo.py 内联替换。
+
+   【只改 tokens，不改结构】
+     结构（栅格、卡片布局）在页面基础样式里；本文件负责皮肤与排版。
+     新站点直接抄本文件，不要 fork 出第二份。
+
+   【核心 tokens】
+     底色  --bg #fbf9f4（暖纸）      --card #fffdf9      --card2 #f7f3ea
+     文字  --text #1a1714            --muted #5c554c     --sub #8c8478
+     分隔  --line #e3dccf            --line2 #efe9dd     （全部 1px hairline）
+     强调  --brand #9a3412（砖红）   --brand-soft #f8ede5 --brand-line #e6cebf
+     涨跌  --cheap #3f6a3c           --dear #9a3412
+     字体  --chart-font: Georgia / Times New Roman / Songti SC  ← 图表也跟随
+     形状  --radius: 0px             --shadow: none      （零圆角、零投影）
+
+   【本主题接管的组件】
+     header 底边        .logo h1 / .logo-badge          .hero h2（衬线 27px）
+     .kpis / .kpi       （无框、左 hairline 竖分）       .dist
+     .caliber           （透明底 + 左 3px 砖红）
+     .chip              （下划线条目式，选中砖红下划线）  .search input / .sel
+     .grid / .card      （三栏报纸式，底部 hairline）     .nm（衬线品名）
+     .badge             （透明底 + 1px 描边）            .price .n（衬线数字）
+     .qbars .dot        （圆点刻度，0% 也可见）
+     .tag               （透明底 + 1px 描边）
+     .modal / .mhd / .mkpi / .loc*                      .foot
+
+   【与样式相关的坑】
+     1) 选择器必须写 html[data-theme="light"], html[data-theme="dark"]
+        才有 (0,1,1) 特异性，压得过基础样式的 :root (0,1,0)。
+     2) 主题里的 <link> 若写在基础 <style> 之前，只会生效变量、不生效布局。
+     3) 图表颜色由页面读 CSS 变量（--brand/--line/--sub/--text/--line2），
+        所以换主题不必改 JS；新增图表时也照此办理。
+   ============================================================================ */
 html[data-theme="light"],
 html[data-theme="dark"] {
   --radius: 0px;
