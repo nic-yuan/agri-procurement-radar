@@ -172,6 +172,42 @@ python scraper/backfill_season.py --years 3 --workers 4 --delay 0.3
 
 ---
 
+## 演示页（单文件，可直接发布）
+
+```bash
+python build_demo.py
+```
+
+产物 **`docs/index.html`（约 2.3 MB）**，双击即开：数据与 ECharts 全部内联，**不需要后端、不需要网络、不依赖 CDN**。
+
+构建时会自检：无外链 `<script src>`、无 CDN 引用、内嵌 JSON 可解析、体积上限。
+
+**发布到 GitHub Pages（零工具链）**
+
+1. 把 `docs/` 提交到仓库
+2. 仓库 Settings → Pages → Source 选 **Deploy from a branch** → 分支 `main`、目录 **`/docs`**
+3. 等一分钟，访问 `https://<用户名>.github.io/agri-procurement-radar/`
+
+`docs/.nojekyll` 已自动生成，防止 Jekyll 处理 `.md`。Cloudflare Pages / Netlify 也可以直接指到 `docs/`。
+
+**视觉自检**（需要 playwright + 本机 Chrome）
+
+```bash
+python scripts/screenshot_demo.py
+```
+
+会输出 6 张截图到 `docs/screenshots/`：桌面浅色/暗色、详情弹窗、弹窗内定位、移动端、档位筛选。
+
+界面要点：
+
+- **口径横幅**：直接告诉你季节基准生效了几个品种，全降级时明确警告
+- **全市场分位分布直方图**：一眼看出今天有多少品种在低位
+- **卡片分位点**：同期/历史分位用刻度点表示，0% 也能看见（不是空进度条）
+- **详情页「同期分位带」**：把往年同期 P25–P75 画成横带 + 中位虚线，这是本品最有辨识度的一张图
+- **暗色模式**、搜索（`/` 聚焦）、品类/档位筛选、4 种排序、分批加载
+
+---
+
 ## 测试
 
 ```bash
@@ -217,3 +253,14 @@ python -m unittest discover -s tests -v
 | 13 | 后端新增 `GET /api/locate` | 对应 `locate_price()`，参数校验与 404/400 语义 |
 | 14 | 界面摊开口径 | 顶部**口径横幅**（季节基准生效进度）、卡片标 `同期基准`／`仅全历史`／`动量冻结`，不再让用户猜这结论是按什么算的 |
 | 15 | 新增 `tests/test_backfill.py` | 覆盖同期窗口的宽度、去重、闰日、锚点取值 |
+
+### 2026-12-14 · 演示形态升级：一个文件、可发布
+
+| # | 改动 | 说明 |
+|---|---|---|
+| 16 | 新增 `build_demo.py` | 把看板构建成**自包含单文件**：内联 echarts、内联数据（449 品种摘要 + 460 条走势 + 分位阶梯），产物 `docs/index.html` 约 2.3 MB；构建时自检「无外链、无 CDN、JSON 可解析」 |
+| 17 | echarts 本地化 | `web/vendor/echarts.min.js`（含 LICENSE），彻底去掉 CDN 依赖；顺带修掉一个真 bug：`simple` 版不含 markArea/markLine，导致「同期分位带」画不出来 |
+| 18 | 详情页「同期分位带」 | 新增 `analytics.season_reference()`，把往年同期 P25–P75 画成横带 + 中位虚线；与 `analyze_timing` 同一窗口口径（新增 3 条测试锁住一致性） |
+| 19 | 视觉与交互升级 | 全市场分位分布直方图、卡片分位改为刻度点（0% 也可见）、暗色模式、`/` 聚焦搜索、档位筛选、4 种排序、分批渲染、移动端三列 KPI |
+| 20 | 静态发布结构 | 产物直接放 `docs/`，GitHub Pages 选 `main /docs` 即可上线；自动写 `.nojekyll` |
+| 21 | `scripts/screenshot_demo.py` | 用 playwright + 本机 Chrome 出 6 张截图（桌面浅/暗、详情、定位、移动、筛选），并收集 console 错误 |

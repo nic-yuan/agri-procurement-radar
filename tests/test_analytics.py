@@ -156,5 +156,48 @@ class TestAlerts(unittest.TestCase):
         self.assertIn(alerts[0].severity, ("red", "orange", "yellow"))
 
 
+class TestSeasonReference(unittest.TestCase):
+    """同期参考区间：详情页「同期分位带」的依据。"""
+
+    def _series_with_seasons(self, years=(2024, 2025), base=10.0):
+        pts = []
+        start = date(2026, 6, 1)
+        # 当期：让 anchor = 2026-10-21 附近
+        for i in range(60):
+            pts.append(A.PricePoint(date(2026, 9, 1) + timedelta(days=i), base + (i % 3) * 0.5))
+        for y in years:
+            for i in range(30):
+                d = date(y, 10, 5) + timedelta(days=i)
+                pts.append(A.PricePoint(d, base + 2 + (i % 4)))
+        pts.sort(key=lambda p: p.day)
+        return pts
+
+    def test_available_and_ordered(self):
+        ref = A.season_reference(self._series_with_seasons())
+        self.assertTrue(ref["available"])
+        self.assertLessEqual(ref["min"], ref["p25"])
+        self.assertLessEqual(ref["p25"], ref["median"])
+        self.assertLessEqual(ref["median"], ref["p75"])
+        self.assertLessEqual(ref["p75"], ref["max"])
+        self.assertGreaterEqual(ref["sample"], 20)
+
+    def test_unavailable_when_few_samples(self):
+        s = series_from([1.0 + i * 0.1 for i in range(40)])
+        ref = A.season_reference(s)
+        self.assertFalse(ref["available"])
+        self.assertLess(ref["sample"], 20)
+
+    def test_matches_analyze_timing_window(self):
+        s = self._series_with_seasons()
+        adv = A.analyze_timing(s, prod_name="测试")
+        ref = A.season_reference(s)
+        self.assertEqual(adv.mode, "season")
+        self.assertEqual(adv.season_sample, ref["sample"])
+        # 同期中位数应与 analyze_timing 推导出的基准一致
+        # （vs_season_median 保留 1 位小数，故用 0.2% 容差而非精确相等）
+        self.assertAlmostEqual(adv.vs_season_median / 100.0 + 1.0,
+                               adv.current_price / ref["median"], delta=0.002)
+
+
 if __name__ == "__main__":
     unittest.main()

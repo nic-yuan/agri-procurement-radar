@@ -221,6 +221,62 @@ def list_products(conn: sqlite3.Connection) -> list[dict]:
 # ------------------------------------------------------------------ 统计工具
 
 
+def _season_window_samples(
+    series: list[PricePoint],
+    today: date | None = None,
+    lookback_years: int = 3,
+    season_half_window: int = 21,
+) -> list[float]:
+    """取「往年同期 ±season_half_window 天」的价格样本。
+
+    analyze_timing 与 season_reference 共用，避免两处各写一遍窗口逻辑。
+    """
+    if not series:
+        return []
+    today = today or series[-1].day
+    month, day_of_month = today.month, today.day
+    out: list[float] = []
+    for year_offset in range(1, lookback_years + 1):
+        try:
+            anchor = date(today.year - year_offset, month, day_of_month)
+        except ValueError:  # 2 月 29 日等边界
+            continue
+        lo = anchor - timedelta(days=season_half_window)
+        hi = anchor + timedelta(days=season_half_window)
+        out.extend(p.price for p in series if lo <= p.day <= hi)
+    return out
+
+
+def season_reference(
+    series: list[PricePoint],
+    lookback_years: int = 3,
+    season_half_window: int = 21,
+) -> dict:
+    """往年同期的价格区间与分位，用于在图上画「同期分位带」。
+
+    与 analyze_timing 的季节判据同口径（同一窗口、同一最短样本 20 条）。
+    """
+    samples = _season_window_samples(series, None, lookback_years, season_half_window)
+    if len(samples) < 20:
+        return {"available": False, "sample": len(samples)}
+
+    ordered = sorted(samples)
+
+    def _at(ratio: float) -> float:
+        idx = min(len(ordered) - 1, max(0, int(round(ratio * (len(ordered) - 1)))))
+        return ordered[idx]
+
+    return {
+        "available": True,
+        "sample": len(samples),
+        "min": round(ordered[0], 2),
+        "p25": round(_at(0.25), 2),
+        "median": round(statistics.median(samples), 2),
+        "p75": round(_at(0.75), 2),
+        "max": round(ordered[-1], 2),
+    }
+
+
 def percentile_rank(values: Sequence[float], x: float) -> float | None:
     """x 在样本中的百分位（0~1），采用中位秩以平滑重复值。"""
     if not values:
@@ -279,16 +335,8 @@ def analyze_timing(
     hist = [p.price for p in series if p.day >= cutoff] or [p.price for p in series]
 
     # 季节窗口：往年同日历日 ±21 天
-    season: list[float] = []
-    month, day_of_month = today.month, today.day
-    for year_offset in range(1, lookback_years + 1):
-        try:
-            anchor = date(today.year - year_offset, month, day_of_month)
-        except ValueError:  # 2 月 29 日等边界
-            continue
-        lo = anchor - timedelta(days=season_half_window)
-        hi = anchor + timedelta(days=season_half_window)
-        season.extend(p.price for p in series if lo <= p.day <= hi)
+    season = _season_window_samples(series, today, lookback_years, season_half_window)
+    month = today.month
 
     q_season = percentile_rank(season, current) if len(season) >= 20 else None
     q_hist = percentile_rank(hist, current)

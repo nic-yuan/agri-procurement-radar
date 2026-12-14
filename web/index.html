@@ -3,213 +3,202 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>农产品采购决策台</title>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<title>农产品采购决策台 · 行情位置与采购时机</title>
+<meta name="description" content="1077 个品种、3 年行情，回答采购每天要问的问题：这个价贵不贵。">
+<meta property="og:title" content="农产品采购决策台">
+<meta property="og:description" content="1077 个品种、3 年行情，把价格翻译成采购动作。">
+<meta property="og:type" content="website">
+<!-- 本地 echarts 完整版：构建单文件时由 build_demo.py 内联替换，避免依赖 CDN（离线也能开图）
+     用完整版而非 simple 版，因为 simple 不含 markArea/markLine，画不了「同期分位带」 -->
+<script src="vendor/echarts.min.js"></script>
 <style>
 :root{
-  --bg:#f4f6f8; --card:#ffffff; --line:#e3e8ef;
-  --text:#1f2328; --muted:#6b7280; --sub:#8b949e;
-  --brand:#0f7b5f; --brand-soft:#e6f4ef;
-  --up:#d93025; --up-soft:#fdecea;
-  --down:#1a8a45; --down-soft:#e8f5ec;
-  --warn:#b45309; --warn-soft:#fef3c7;
-  --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
-  --radius:12px;
+  --bg:#f6f7f9; --card:#ffffff; --card2:#fbfcfd; --line:#e5e9f0; --line2:#eef1f5;
+  --text:#1b1f24; --muted:#5b6573; --sub:#8b94a3;
+  --brand:#0e7a5f; --brand-soft:#e8f4ef; --brand-line:#bfe3d6;
+  --dear:#c0392b; --dear-soft:#fbebe8;
+  --cheap:#1e7e46; --cheap-soft:#e8f5ec;
+  --warn:#b45309; --warn-soft:#fef4e2; --warn-line:#f3d9a4;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --shadow-lg:0 8px 24px rgba(16,24,40,.10);
+  --radius:12px; --radius-sm:8px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+html[data-theme="dark"]{
+  --bg:#0f1419; --card:#161c23; --card2:#1a222b; --line:#26303b; --line2:#1f2833;
+  --text:#e6edf3; --muted:#9aa7b4; --sub:#7d8a99;
+  --brand:#3fbf95; --brand-soft:#12271f; --brand-line:#1f4a3a;
+  --dear:#e06c5c; --dear-soft:#2a1a17;
+  --cheap:#4cc97a; --cheap-soft:#122519;
+  --warn:#e0a33a; --warn-soft:#2a2114; --warn-line:#4a3a17;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.2);
+  --shadow-lg:0 8px 24px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  background:var(--bg); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased;
+  background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;
+  transition:background .2s,color .2s;
 }
-.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 24px}
+button{font-family:inherit}
 
-/* ---------------- header ---------------- */
-header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
-.hd{display:flex;align-items:center;justify-content:space-between;height:64px}
-.logo{display:flex;align-items:center;gap:11px}
-.logo-badge{
-  width:34px;height:34px;border-radius:9px;background:var(--brand);
-  display:flex;align-items:center;justify-content:center;font-size:17px;
+/* ============ header ============ */
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:60}
+.hd{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;min-width:0}
+.logo-badge{width:32px;height:32px;border-radius:9px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.logo h1{font-size:16px;font-weight:640;letter-spacing:-.2px;white-space:nowrap}
+.logo p{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.range{font-size:12px;color:var(--muted);text-align:right;line-height:1.3}
+.range b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.icon-btn{
+  width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);
+  color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:15px;transition:.15s;
 }
-.logo h1{font-size:17px;font-weight:650;letter-spacing:-.2px}
-.logo p{font-size:12px;color:var(--sub);margin-top:-1px}
-.hd-right{display:flex;align-items:center;gap:14px}
-.stamp{font-size:12.5px;color:var(--muted);text-align:right;line-height:1.35}
-.stamp b{color:var(--text);font-weight:600}
-.btn{
-  border:1px solid var(--line);background:var(--card);color:var(--text);
-  padding:7px 14px;border-radius:8px;font-size:13px;cursor:pointer;
-  font-family:inherit;transition:all .15s;white-space:nowrap;
-}
-.btn:hover{background:#f9fafb;border-color:#cbd5e1}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn-primary{background:var(--brand);color:#fff;border-color:var(--brand)}
-.btn-primary:hover{background:#0c6a51;border-color:#0c6a51}
+.icon-btn:hover{background:var(--card2);color:var(--text);border-color:var(--sub)}
 
-/* ---------------- stats ---------------- */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
-.stat .k{font-size:12px;color:var(--muted);margin-bottom:7px}
-.stat .v{font-size:26px;font-weight:660;letter-spacing:-.6px;line-height:1.1}
-.stat .u{font-size:13px;font-weight:500;color:var(--muted);margin-left:3px}
-.v-green{color:var(--down)} .v-red{color:var(--up)} .v-warn{color:var(--warn)}
+/* ============ hero ============ */
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;padding:26px 0 4px;align-items:end}
+.hero h2{font-size:24px;font-weight:680;letter-spacing:-.5px;line-height:1.35}
+.hero h2 em{font-style:normal;color:var(--brand)}
+.hero .lead{font-size:13px;color:var(--muted);margin-top:8px;max-width:56ch}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.kpi .k{font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.kpi .v{font-size:23px;font-weight:680;letter-spacing:-.7px;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi .s{font-size:11px;color:var(--sub);margin-top:2px}
+.dist{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px 6px;box-shadow:var(--shadow)}
+.dist .t{font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.dist .c{height:132px}
 
-/* ---------------- tabs ---------------- */
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
-.tab{
-  padding:10px 18px;font-size:14px;color:var(--muted);cursor:pointer;
-  border-bottom:2px solid transparent;transition:all .15s;font-weight:500;
-  background:none;border-top:none;border-left:none;border-right:none;font-family:inherit;
-}
-.tab:hover{color:var(--text)}
-.tab.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
-.tab .n{
-  display:inline-block;min-width:19px;padding:0 5px;margin-left:6px;font-size:11px;
-  background:#eef1f4;color:var(--muted);border-radius:9px;text-align:center;font-weight:600;
-}
-.tab.on .n{background:var(--brand-soft);color:var(--brand)}
-
-/* ---------------- filters ---------------- */
-.filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.chip{
-  padding:6px 13px;font-size:13px;border:1px solid var(--line);border-radius:16px;
-  background:var(--card);color:var(--muted);cursor:pointer;transition:all .15s;font-family:inherit;
-}
-.chip:hover{border-color:#cbd5e1;color:var(--text)}
-.chip.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
-
-/* ---------------- advice grid ---------------- */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
-.acard{
-  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-  padding:17px 18px;cursor:pointer;transition:all .16s;box-shadow:var(--shadow);
-  position:relative;overflow:hidden;
-}
-.acard:hover{border-color:#b9c4d1;transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,24,40,.09)}
-.acard .bar{position:absolute;left:0;top:0;bottom:0;width:3px}
-.acard .top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:11px}
-.pname{font-size:15.5px;font-weight:640;letter-spacing:-.2px}
-.pmeta{font-size:11.5px;color:var(--sub);margin-top:2px}
-.badge{
-  padding:3px 9px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap;
-}
-.b-low{background:var(--down-soft);color:var(--down)}
-.b-mid{background:#eef2f6;color:#57606a}
-.b-high{background:var(--up-soft);color:var(--up)}
-
-.price{display:flex;align-items:baseline;gap:5px;margin-bottom:3px}
-.price .n{font-size:29px;font-weight:670;letter-spacing:-1px}
-.price .u{font-size:13px;color:var(--muted)}
-
-.act{
-  margin:12px 0;padding:9px 12px;border-radius:8px;background:#f7f9fb;
-  font-size:13px;display:flex;align-items:center;gap:8px;
-}
-.act .m{font-size:15px;font-weight:680;color:var(--brand)}
-.act .t{color:var(--text)}
-
-.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 12px;margin-top:11px;padding-top:12px;border-top:1px solid #f0f3f6}
-.mt{display:flex;justify-content:space-between;font-size:12px}
-.mt .l{color:var(--sub)}
-.mt .v{font-weight:600;font-variant-numeric:tabular-nums}
-
-.reason{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5}
-
-/* ---------------- alert list ---------------- */
-.alist{display:flex;flex-direction:column;gap:10px}
-.arow{
-  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-  padding:14px 17px;display:flex;align-items:center;gap:15px;cursor:pointer;
-  transition:all .15s;box-shadow:var(--shadow);
-}
-.arow:hover{border-color:#b9c4d1;transform:translateX(2px)}
-.sev{width:4px;align-self:stretch;border-radius:2px;flex-shrink:0}
-.s-red{background:var(--up)} .s-orange{background:#e07b39} .s-yellow{background:#d4a017}
-.aname{font-size:14.5px;font-weight:620;min-width:96px}
-.achg{font-size:17px;font-weight:670;min-width:82px;font-variant-numeric:tabular-nums}
-.c-up{color:var(--up)} .c-down{color:var(--down)}
-.amsg{flex:1;font-size:12.5px;color:var(--muted);line-height:1.45}
-.adate{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
-
-/* ---------------- modal ---------------- */
-.mask{
-  position:fixed;inset:0;background:rgba(16,24,40,.42);z-index:100;
-  display:none;align-items:center;justify-content:center;padding:24px;
-  backdrop-filter:blur(2px);
-}
-.mask.on{display:flex}
-.modal{
-  background:var(--card);border-radius:14px;width:100%;max-width:940px;
-  max-height:88vh;overflow:auto;box-shadow:0 20px 48px rgba(16,24,40,.24);
-}
-.mhd{
-  padding:18px 24px;border-bottom:1px solid var(--line);
-  display:flex;align-items:center;justify-content:space-between;
-  position:sticky;top:0;background:var(--card);z-index:2;
-}
-.mhd h2{font-size:17px;font-weight:650}
-.mhd .sub{font-size:12px;color:var(--sub);margin-top:2px}
-.x{
-  border:none;background:none;font-size:22px;color:var(--sub);cursor:pointer;
-  line-height:1;padding:4px 8px;border-radius:6px;
-}
-.x:hover{background:#f0f3f6;color:var(--text)}
-.mbd{padding:20px 24px 24px}
-.chart{width:100%;height:380px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-.kpi{background:#f7f9fb;border-radius:9px;padding:12px 14px}
-.kpi .k{font-size:11.5px;color:var(--muted);margin-bottom:4px}
-.kpi .v{font-size:19px;font-weight:660;font-variant-numeric:tabular-nums}
-.rangebar{display:flex;gap:6px;margin-bottom:16px}
-.rb{
-  flex:1;padding:7px 12px;border:1px solid var(--line);border-radius:7px;
-  background:var(--card);font-size:12.5px;color:var(--muted);cursor:pointer;font-family:inherit;
-}
-.rb.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:500}
-
-.loading{text-align:center;padding:60px;color:var(--sub);font-size:14px}
-.empty{text-align:center;padding:60px;color:var(--sub);font-size:14px}
-.foot{margin:36px 0 24px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--sub);line-height:1.7}
-
-/* ---------------- 口径横幅 + 基准标记 ---------------- */
+/* ============ caliber ============ */
 .caliber{
-  background:var(--warn-soft);border:1px solid #f3d9a4;border-radius:10px;
-  padding:11px 14px;font-size:12.5px;color:#7c4a03;line-height:1.65;margin-bottom:18px;
+  margin-top:14px;background:var(--warn-soft);border:1px solid var(--warn-line);
+  border-radius:10px;padding:10px 13px;font-size:12.5px;color:var(--warn);line-height:1.6;
 }
-.caliber.ok{background:var(--brand-soft);border-color:#bfe3d6;color:#0b5c46}
-.caliber b{font-weight:650}
-.tag{
-  display:inline-block;padding:1px 6px;border-radius:4px;font-size:10.5px;
-  font-weight:600;margin-left:6px;vertical-align:middle;letter-spacing:.2px;
+.caliber.ok{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+
+/* ============ toolbar ============ */
+.toolbar{position:sticky;top:60px;z-index:50;background:var(--bg);padding:14px 0 12px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tb-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search{position:relative;flex:1;min-width:200px;max-width:320px}
+.search input{
+  width:100%;padding:8px 12px 8px 32px;font-size:13px;font-family:inherit;
+  background:var(--card);border:1px solid var(--line);border-radius:9px;color:var(--text);
 }
+.search input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.search .i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:13px;pointer-events:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{
+  padding:6px 12px;font-size:12.5px;border:1px solid var(--line);border-radius:16px;
+  background:var(--card);color:var(--muted);cursor:pointer;transition:.15s;
+}
+.chip:hover{border-color:var(--sub);color:var(--text)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+.chip .n{opacity:.65;margin-left:4px;font-variant-numeric:tabular-nums}
+.sel{
+  padding:7px 10px;font-size:12.5px;font-family:inherit;border:1px solid var(--line);
+  border-radius:9px;background:var(--card);color:var(--text);cursor:pointer;
+}
+.count{font-size:12px;color:var(--sub);margin-left:auto;font-variant-numeric:tabular-nums}
+
+/* ============ cards ============ */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:13px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 15px;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s;
+  box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.card:hover{border-color:var(--sub);transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.card .edge{position:absolute;left:0;top:0;bottom:0;width:3px}
+.card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:9px}
+.nm{font-size:15px;font-weight:640;letter-spacing:-.2px;line-height:1.25}
+.meta{font-size:11px;color:var(--sub);margin-top:2px}
+.badge{padding:2px 8px;border-radius:6px;font-size:11px;font-weight:650;white-space:nowrap;flex-shrink:0}
+.b-low{background:var(--cheap-soft);color:var(--cheap)}
+.b-mid{background:var(--line2);color:var(--muted)}
+.b-high{background:var(--dear-soft);color:var(--dear)}
+.price{display:flex;align-items:baseline;gap:4px}
+.price .n{font-size:26px;font-weight:680;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.price .u{font-size:12px;color:var(--muted)}
+.act{display:flex;align-items:center;gap:7px;margin:9px 0;font-size:12.5px}
+.act .m{font-weight:680;color:var(--brand);font-variant-numeric:tabular-nums}
+.qbars{margin-top:9px;padding-top:9px;border-top:1px solid var(--line2);display:flex;flex-direction:column;gap:5px}
+.qb{display:flex;align-items:center;gap:7px;font-size:11px}
+.qb .l{color:var(--sub);width:56px;flex-shrink:0}
+.qb .track{flex:1;height:4px;background:var(--line2);border-radius:2px;position:relative}
+.qb .dot{position:absolute;top:-2px;width:8px;height:8px;border-radius:50%;transform:translateX(-50%);border:1.5px solid var(--card)}
+.qb .v{width:32px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.tag{padding:1px 6px;border-radius:4px;font-size:10px;font-weight:600}
 .t-season{background:var(--brand-soft);color:var(--brand)}
-.t-hist{background:#eef2f6;color:#57606a}
-.t-stale{background:var(--warn-soft);color:#92400e}
+.t-hist{background:var(--line2);color:var(--muted)}
+.t-stale{background:var(--warn-soft);color:var(--warn)}
+.more{text-align:center;padding:22px}
+.more button{padding:9px 20px;font-size:13px;border:1px solid var(--line);background:var(--card);border-radius:9px;cursor:pointer;color:var(--text)}
+.more button:hover{border-color:var(--brand);color:var(--brand)}
 
-/* ---------------- 到货价定位 ---------------- */
-.locbox{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
-.locform{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.locform input{
-  border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13.5px;
-  font-family:inherit;color:var(--text);background:#fff;
-}
-.locform input#locName{width:220px}
-.locform input#locPrice{width:200px}
-.locform input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
-.lochint{font-size:12.5px;color:var(--sub);margin-top:12px;line-height:1.7}
-.locres{margin-top:18px;display:none}
+/* ============ modal ============ */
+.mask{position:fixed;inset:0;background:rgba(12,18,26,.5);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
+.mask.on{display:flex;animation:fade .16s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{background:var(--card);border-radius:14px;width:100%;max-width:920px;max-height:90vh;overflow:auto;box-shadow:var(--shadow-lg)}
+.mhd{position:sticky;top:0;background:var(--card);z-index:2;padding:15px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.mhd h3{font-size:17px;font-weight:660;letter-spacing:-.2px}
+.mhd .s{font-size:11.5px;color:var(--sub);margin-top:2px}
+.x{border:none;background:none;font-size:21px;color:var(--sub);cursor:pointer;padding:2px 7px;border-radius:6px;line-height:1}
+.x:hover{background:var(--line2);color:var(--text)}
+.mbd{padding:16px 22px 22px}
+.mkpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.mkpi div{background:var(--card2);border-radius:9px;padding:10px 12px;border:1px solid var(--line2)}
+.mkpi .k{font-size:11px;color:var(--muted);margin-bottom:3px}
+.mkpi .v{font-size:18px;font-weight:670;font-variant-numeric:tabular-nums}
+.chart{height:340px;margin-bottom:6px}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--sub);margin-bottom:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.locbox{border-top:1px solid var(--line2);padding-top:14px;margin-top:6px}
+.loclab{font-size:12px;color:var(--muted);margin-bottom:8px}
+.locrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.locrow input{padding:8px 11px;font-size:13px;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);width:170px}
+.locrow input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.locrow button{padding:8px 16px;font-size:13px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer;font-weight:500}
+.locrow button:hover{filter:brightness(1.06)}
+.locres{margin-top:11px;font-size:13px;display:none}
 .locres.on{display:block}
-.locgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
-.locnote{font-size:12.5px;color:#7c4a03;background:var(--warn-soft);border-radius:8px;padding:10px 13px;line-height:1.65}
-.loccaveat{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.65;border-top:1px solid #f0f3f6;padding-top:12px}
+.locres .big{font-size:15px;font-weight:640;margin-bottom:6px}
+.locnote{margin-top:8px;font-size:12px;background:var(--warn-soft);color:var(--warn);border-radius:7px;padding:8px 11px;line-height:1.6}
 
-@media (max-width:900px){
-  .stats{grid-template-columns:repeat(2,1fr)}
-  .kpis{grid-template-columns:repeat(2,1fr)}
-  .locgrid{grid-template-columns:repeat(2,1fr)}
-  .arow{flex-wrap:wrap}
-  .amsg{min-width:100%;order:4}
-  .locform input#locName,.locform input#locPrice{width:100%}
+/* ============ footer ============ */
+.foot{margin:40px 0 26px;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--sub);line-height:1.75}
+.foot b{color:var(--muted);font-weight:600}
+.foot div+div{margin-top:5px}
+.loading{text-align:center;padding:56px;color:var(--sub);font-size:13px}
+.empty{text-align:center;padding:56px;color:var(--sub);font-size:13px}
+
+@media (max-width:980px){
+  .hero{grid-template-columns:1fr;align-items:stretch}
+  .hero h2{font-size:20px}
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .kpi .v{font-size:19px}
+  .dist{display:none}
+}
+@media (max-width:640px){
+  .wrap{padding:0 14px}
+  .hd{height:54px}
+  .logo p{display:none}
+  .kpis{grid-template-columns:repeat(3,1fr);gap:8px}
+  .kpi{padding:10px 11px}
+  .kpi .v{font-size:17px}
+  .kpi .s{font-size:10px}
+  .grid{grid-template-columns:1fr}
+  .mkpi{grid-template-columns:1fr 1fr}
+  .toolbar{top:54px}
+  .search{max-width:none;flex:1 1 100%}
+  .count{display:none}
+  .chart{height:260px}
 }
 </style>
 </head>
@@ -221,65 +210,64 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
       <div class="logo-badge">🌾</div>
       <div>
         <h1>农产品采购决策台</h1>
-        <p>基于新发地批发价格的时机判断与波动预警</p>
+        <p>把批发行情翻译成采购动作</p>
       </div>
     </div>
     <div class="hd-right">
-      <div class="stamp" id="stamp">加载中…</div>
-      <button class="btn" id="refreshBtn">刷新</button>
+      <div class="range" id="range">加载中…</div>
+      <button class="icon-btn" id="themeBtn" title="切换深浅色">◐</button>
     </div>
   </div>
 </header>
 
 <div class="wrap">
 
-  <section class="stats">
-    <div class="stat"><div class="k">监测品种</div><div class="v" id="s1">—</div></div>
-    <div class="stat"><div class="k">处于低位·建议加量</div><div class="v v-green" id="s2">—</div></div>
-    <div class="stat"><div class="k">处于高位·建议减量</div><div class="v v-red" id="s3">—</div></div>
-    <div class="stat"><div class="k">波动预警</div><div class="v v-warn" id="s4">—</div></div>
-  </section>
-
-  <div class="caliber" id="caliber" style="display:none"></div>
-
-  <nav class="tabs">
-    <button class="tab on" data-tab="timing">采购时机建议<span class="n" id="n1">0</span></button>
-    <button class="tab" data-tab="alerts">异常波动预警<span class="n" id="n2">0</span></button>
-    <button class="tab" data-tab="locate">到货价定位</button>
-  </nav>
-
-  <section id="panel-timing">
-    <div class="filters" id="f1"></div>
-    <div class="grid" id="g1"><div class="loading">正在加载…</div></div>
-  </section>
-
-  <section id="panel-alerts" style="display:none">
-    <div class="filters" id="f2"></div>
-    <div class="alist" id="g2"><div class="loading">正在加载…</div></div>
-  </section>
-
-  <section id="panel-locate" style="display:none">
-    <div class="locbox">
-      <div class="locform">
-        <input id="locName" list="prodList" placeholder="品种，如 番茄" autocomplete="off">
-        <datalist id="prodList"></datalist>
-        <input id="locPrice" type="number" step="0.01" min="0.01" placeholder="你的到货价（元/斤）">
-        <button class="btn btn-primary" id="locBtn">定位</button>
+  <section class="hero">
+    <div>
+      <h2>1077 个品种、3 年行情，回答采购每天要问的一个问题：<em>这个价贵不贵</em></h2>
+      <p class="lead">
+        以「往年同期 ±21 天」的季节分位为主判据，全历史分位与近 7 日动量为辅；
+        每个结论都标明用了哪种基准、有多少同期样本。
+      </p>
+      <div class="kpis">
+        <div class="kpi"><div class="k">在分析品种</div><div class="v" id="k1">—</div><div class="s" id="k1s">目标品类且 ≥60 天数据</div></div>
+        <div class="kpi"><div class="k">用同期基准</div><div class="v" id="k2">—</div><div class="s" id="k2s">其余为降级口径</div></div>
+        <div class="kpi"><div class="k">低位 / 偏低</div><div class="v" id="k3" style="color:var(--cheap)">—</div><div class="s" id="k3s">建议加量采购</div></div>
       </div>
-      <div class="lochint">
-        你的到货价来自自有供应商，和新发地行情不是同一个价。这里不回答「该买多少」，
-        只回答「<b>你的价在行情里算什么位置</b>」。前提：你的价与行情同向波动。
-      </div>
-      <div class="locres" id="locRes"></div>
+      <div class="caliber" id="caliber" style="display:none"></div>
+    </div>
+    <div class="dist">
+      <div class="t">全市场分位分布</div>
+      <div class="c" id="distChart"></div>
     </div>
   </section>
 
+  <div class="toolbar">
+    <div class="tb-row">
+      <div class="search">
+        <span class="i">⌕</span>
+        <input id="q" placeholder="搜品种，如 青蒜" autocomplete="off">
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="chips" id="lvlChips"></div>
+      <select class="sel" id="sort">
+        <option value="q-asc">分位从低到高（便宜优先）</option>
+        <option value="q-desc">分位从高到低（昂贵优先）</option>
+        <option value="dev">同期偏离最大</option>
+        <option value="name">品种名称</option>
+      </select>
+      <span class="count" id="count">—</span>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"><div class="loading">正在加载…</div></div>
+  <div class="more" id="more" style="display:none"></div>
+
   <div class="foot">
-    <div><b>数据来源：</b>北京新发地市场官方价格发布（日频，含最低/最高/均价、产地）。数据为批发端大宗交易均价，实际采购价会因规格、账期、物流、损耗等因素高于该值。</div>
-    <div><b>方法说明：</b>时机判断以「往年同期 ±21 天」的季节分位数为主判据（权重 50%），全历史分位数（30%）与近 7 日动量（20%）为辅。<b>季节基准依赖往年同期数据</b>：样本不足时会自动降级为「近 90 天滚动」，并在每张卡片上标注「仅全历史」；价格连续 7 日未变动时，动量项不提供信息量，会自动剔除并在卡片上标注「动量冻结」。预警采用相对品种自身波动率的 Z-score 自适应阈值。本工具不做价格预测，仅回答「当前价格处于历史什么位置」。</div>
-    <div><b>到货价定位：</b>把你的到货价映射到行情分布上，得到的是<b>外部参照位置</b>，不是你在自己渠道里的真实相对价；仅当你的到货价与行情同向波动时才成立。</div>
-    <div><b>免责：</b>输出结论仅供参考，不构成采购决策依据，请结合自身库存、损耗率与销售节奏综合判断。</div>
-  </section>
+    <div><b>数据来源</b>：北京新发地市场官方价格发布（日频，含最低/最高/均价、产地）。批发端大宗交易均价，实际采购价会因规格、账期、物流、损耗高于该值。</div>
+    <div><b>方法</b>：时机判断 = 0.5×季节分位（往年同期 ±21 天）+ 0.3×全历史分位 + 0.2×近 7 日动量；季节样本 &lt;20 条时自动降级为「近 90 天滚动」并在卡片标注；价格连续 7 日未变动时动量项剔除（标注「动量冻结」）。预警用相对品种自身波动率的 Z-score 自适应阈值。</div>
+    <div><b>边界</b>：不做价格预测；不接你的采购系统；到货价定位是「外部参照位置」，仅当你与行情同向波动时成立；源站报价粒度 0.1 元，差异 &lt;5% 可能是粒度噪声。</div>
+  </div>
 
 </div>
 
@@ -287,334 +275,481 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
   <div class="modal">
     <div class="mhd">
       <div>
-        <h2 id="mtitle">—</h2>
-        <div class="sub" id="msub">—</div>
+        <h3 id="mtitle">—</h3>
+        <div class="s" id="msub">—</div>
       </div>
       <button class="x" id="closeBtn">&times;</button>
     </div>
     <div class="mbd">
-      <div class="rangebar">
-        <button class="rb" data-days="90">近 90 天</button>
-        <button class="rb on" data-days="365">近 1 年</button>
-        <button class="rb" data-days="1095">近 3 年</button>
-      </div>
-      <div class="kpis" id="mkpi"></div>
+      <div class="mkpi" id="mkpi"></div>
+      <div class="legend" id="mlegend"></div>
       <div class="chart" id="chart"></div>
+      <div class="locbox">
+        <div class="loclab">用你自己的到货价查位置（元/斤）</div>
+        <div class="locrow">
+          <input id="myPrice" type="number" step="0.01" min="0.01" placeholder="如 2.35">
+          <button id="locBtn">定位</button>
+        </div>
+        <div class="locres" id="locres"></div>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
+/* ============================================================
+   数据契约
+   静态构建时 window.__DATA__ 被内嵌（见 build_demo.py）；
+   开发模式（本地起后端）时为空，退回 /api/*
+   ============================================================ */
+const EMBEDDED = window.__DATA__ || null;
+
+const LEVELS = [
+  [0.20, '低位', '建议加量采购、适度建库存', 1.40],
+  [0.40, '偏低', '建议小幅增量采购',        1.15],
+  [0.60, '正常', '按常规量采购',            1.00],
+  [0.80, '偏高', '建议压缩采购量、缩短锁价', 0.80],
+  [1.01, '高位', '建议减量观望、评估替代产地', 0.60]
+];
 const CATS = [
-  {key:'',    label:'全部'},
-  {key:'蔬菜', label:'蔬菜'},
-  {key:'水果', label:'水果'},
-  {key:'肉禽蛋',label:'肉禽蛋'},
-  {key:'水产', label:'水产'}
+  { k: '',      label: '全部' },
+  { k: '蔬菜',   label: '蔬菜' },
+  { k: '水果',   label: '水果' },
+  { k: '肉禽蛋', label: '肉禽蛋' },
+  { k: '水产',   label: '水产' }
 ];
 
-let CAT1 = '', CAT2 = '', DAYS = 365, CUR = null, chart = null;
-
-const $ = id => document.getElementById(id);
-const pct = v => (v==null? '—' : (v>0?'+':'') + v.toFixed(1) + '%');
-const q   = v => (v==null? '—' : (v*100).toFixed(0) + '%');
-
-function badgeClass(level){
-  if(level==='低位'||level==='偏低') return 'b-low';
-  if(level==='偏高'||level==='高位') return 'b-high';
-  return 'b-mid';
-}
-function barColor(level){
-  if(level==='低位') return 'var(--down)';
-  if(level==='偏低') return '#5cb85c';
-  if(level==='偏高') return '#e07b39';
-  if(level==='高位') return 'var(--up)';
-  return '#cbd5e1';
-}
-
-// 把「这份结论是用什么基准算的」摊开给人看，而不是藏在 reason 里
-function modeTag(a){
-  const base = a.mode==='season'
-    ? '<span class="tag t-season">同期基准</span>'
-    : '<span class="tag t-hist">仅全历史</span>';
-  const stale = a.momentum_stale ? '<span class="tag t-stale">动量冻结</span>' : '';
-  return base + stale;
-}
-
-function renderFilters(el, active, onPick){
-  el.innerHTML = CATS.map(c =>
-    `<button class="chip${c.key===active?' on':''}" data-k="${c.key}">${c.label}</button>`
-  ).join('');
-  el.querySelectorAll('.chip').forEach(b=>{
-    b.onclick = () => onPick(b.dataset.k);
-  });
-}
-
-function renderAdvisories(items){
-  const el = $('g1');
-  if(!items.length){ el.innerHTML = '<div class="empty">当前筛选条件下暂无数据</div>'; return; }
-  el.innerHTML = items.map(a=>`
-    <div class="acard" data-name="${a.prod_name}">
-      <div class="bar" style="background:${barColor(a.level)}"></div>
-      <div class="top">
-        <div>
-          <div class="pname">${a.prod_name}${modeTag(a)}</div>
-          <div class="pmeta">${a.prod_cat}${a.place?' · 产地 '+a.place:''}</div>
-        </div>
-        <span class="badge ${badgeClass(a.level)}">${a.level}</span>
-      </div>
-      <div class="price"><span class="n">${a.current_price}</span><span class="u">元/${a.unit}</span></div>
-      <div class="act"><span class="m">${a.buy_multiplier.toFixed(2)}x</span><span class="t">${a.action}</span></div>
-      <div class="metrics">
-        <div class="mt"><span class="l">同期分位</span><span class="v">${q(a.season_quantile)}</span></div>
-        <div class="mt"><span class="l">历史分位</span><span class="v">${q(a.hist_quantile)}</span></div>
-        <div class="mt"><span class="l">vs 同期中位</span><span class="v ${a.vs_season_median>0?'c-up':'c-down'}">${pct(a.vs_season_median)}</span></div>
-        <div class="mt"><span class="l">近 7 日</span><span class="v ${a.mom_7d>0?'c-up':'c-down'}">${pct(a.mom_7d)}</span></div>
-      </div>
-      <div class="reason">${a.reason}</div>
-    </div>
-  `).join('');
-  el.querySelectorAll('.acard').forEach(c=>{
-    c.onclick = () => openDetail(c.dataset.name);
-  });
-}
-
-function renderAlerts(items){
-  const el = $('g2');
-  if(!items.length){ el.innerHTML = '<div class="empty">近期无异动，行情平稳</div>'; return; }
-  el.innerHTML = items.map(a=>`
-    <div class="arow" data-name="${a.prod_name}">
-      <div class="sev s-${a.severity}"></div>
-      <div class="aname">${a.prod_name}</div>
-      <div class="achg ${a.direction==='up'?'c-up':'c-down'}">${a.change_pct>0?'+':''}${a.change_pct}%</div>
-      <div class="amsg">${a.message}</div>
-      <div class="adate">${a.date}</div>
-    </div>
-  `).join('');
-  el.querySelectorAll('.arow').forEach(c=>{
-    c.onclick = () => openDetail(c.dataset.name);
-  });
-}
-
-async function loadData(){
-  try{
-    const [adv, alr] = await Promise.all([
-      fetch('/api/advisories?limit=200').then(r=>r.json()),
-      fetch('/api/alerts?limit=100').then(r=>r.json())
-    ]);
-
-    const all = adv.items;
-    $('s1').textContent = all.length;
-    $('s2').textContent = all.filter(a=>a.level==='低位'||a.level==='偏低').length;
-    $('s3').textContent = all.filter(a=>a.level==='高位'||a.level==='偏高').length;
-    $('s4').textContent = alr.count;
-    $('n1').textContent = all.length;
-    $('n2').textContent = alr.count;
-
-    const stamp = document.getElementById('stamp');
-
-    renderFilters($('f1'), CAT1, k => { CAT1 = k; applyFilter(); });
-    renderFilters($('f2'), CAT2, k => { CAT2 = k; applyAlertFilter(); });
-
-    window.__ADV = all;
-    window.__ALR = alr.items;
-
-    applyFilter();
-    applyAlertFilter();
-
-    // 口径横幅：告诉用户这批结论用的是季节基准还是降级基准
-    const seasonN = all.filter(a=>a.mode==='season').length;
-    const staleN  = all.filter(a=>a.momentum_stale).length;
-    const cal = $('caliber');
-    cal.style.display = '';
-    if(seasonN === 0){
-      cal.className = 'caliber';
-      cal.innerHTML = `<b>当前为降级口径：</b>0/${all.length} 个品种有往年同期样本，
-        所有结论按「近 90 天滚动」计算，<b>不是「往年同期的位置」</b>。
-        ${staleN?`另有 ${staleN} 个品种近 7 日价格未变动，动量项已剔除。`:''}
-        补齐往年同期窗口后自动切换为同期基准。`;
-    }else{
-      cal.className = 'caliber ok';
-      cal.innerHTML = `<b>口径：</b>${seasonN}/${all.length} 个品种使用「往年同期 ±21 天」季节基准判断；
-        ${all.length - seasonN} 个仍是降级模式${staleN?`；${staleN} 个品种因价格冻结已剔除动量项`:''}。`;
-    }
-
-    // 品种下拉（到货价定位用）
-    try{
-      const pr = await fetch('/api/products?min_days=60').then(r=>r.json());
-      $('prodList').innerHTML = (pr.items||[])
-        .map(p=>`<option value="${p.prod_name}">${p.prod_cat}</option>`).join('');
-    }catch(e){}
-
-    // 数据日期
-    const meta = await fetch('/api/meta').then(r=>r.json());
-    stamp.innerHTML = `数据截至 <b>${meta.meta.last_date}</b><br>${meta.meta.product_count} 个品种 · ${meta.meta.record_count.toLocaleString()} 条记录`;
-  }catch(e){
-    $('g1').innerHTML = '<div class="empty">加载失败：' + e.message + '<br><br>请确认后端服务已启动</div>';
-  }
-}
-
-function applyFilter(){
-  let rows = window.__ADV || [];
-  if(CAT1) rows = rows.filter(a=>a.prod_cat===CAT1);
-  renderAdvisories(rows);
-}
-function applyAlertFilter(){
-  let rows = window.__ALR || [];
-  if(CAT2) rows = rows.filter(a=>a.prod_cat===CAT2);
-  renderAlerts(rows);
-}
-
-// ---------------- detail ----------------
-async function openDetail(name){
-  CUR = name;
-  $('mask').classList.add('on');
-  $('mtitle').textContent = name;
-  $('msub').textContent = '加载中…';
-  await loadChart();
-}
-
-async function loadChart(){
-  if(!CUR) return;
-  try{
-    const d = await fetch(`/api/series?name=${encodeURIComponent(CUR)}&days=${DAYS}`).then(r=>r.json());
-    const pts = d.points || [];
-    if(!pts.length){
-      $('msub').textContent = '暂无数据';
-      return;
-    }
-    $('msub').textContent = `${d.prod_cat||''} · ${d.place?('产地 '+d.place):'—'} · 数据 ${pts.length} 天`;
-
-    const a = d.advice;
-    if(a){
-      $('mkpi').innerHTML = `
-        <div class="kpi"><div class="k">当前价</div><div class="v">${a.current_price}<span style="font-size:12px;color:var(--muted)"> 元/${a.unit}</span></div></div>
-        <div class="kpi"><div class="k">同期分位</div><div class="v">${q(a.season_quantile)}</div></div>
-        <div class="kpi"><div class="k">建议采购</div><div class="v" style="color:var(--brand)">${a.buy_multiplier.toFixed(2)}x</div></div>
-        <div class="kpi"><div class="k">判断</div><div class="v" style="font-size:16px">${a.level}</div></div>`;
-    }
-
-    const xs = pts.map(p=>p.d);
-    const ys = pts.map(p=>p.p);
-
-    if(!chart) chart = echarts.init($('chart'));
-    chart.setOption({
-      grid:{left:56,right:24,top:28,bottom:52},
-      tooltip:{trigger:'axis', formatter: p => {
-        const v = p[0];
-        return `${v.axisValue}<br/><b>${v.data} 元/${d.unit||'斤'}</b>`;
-      }},
-      xAxis:{
-        type:'category', data:xs, boundaryGap:false,
-        axisLine:{lineStyle:{color:'#e3e8ef'}},
-        axisLabel:{color:'#8b949e',fontSize:11,hideOverlap:true}
-      },
-      yAxis:{
-        type:'value', scale:true,
-        name:`元/${d.unit||'斤'}`, nameTextStyle:{color:'#8b949e',fontSize:11},
-        axisLabel:{color:'#8b949e',fontSize:11},
-        splitLine:{lineStyle:{color:'#f0f3f6'}}
-      },
-      dataZoom:[{type:'inside'},{type:'slider',height:18,bottom:14,borderColor:'#e3e8ef'}],
-      series:[{
-        type:'line', data:ys, smooth:true, symbol:'none',
-        lineStyle:{width:2, color:'#0f7b5f'},
-        areaStyle:{
-          color:new echarts.graphic.LinearGradient(0,0,0,1,[
-            {offset:0,color:'rgba(15,123,95,.20)'},
-            {offset:1,color:'rgba(15,123,95,.02)'}
-          ])
-        }
-      }]
-    }, true);
-    chart.resize();
-  }catch(e){
-    $('msub').textContent = '加载失败：' + e.message;
-  }
-}
-
-function closeModal(){ $('mask').classList.remove('on'); }
-
-$('closeBtn').onclick = closeModal;
-$('mask').onclick = e => { if(e.target.id==='mask') closeModal(); };
-document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
-$('refreshBtn').onclick = async () => {
-  const b = $('refreshBtn'); b.disabled = true; b.textContent='刷新中…';
-  try{ await fetch('/api/refresh'); }catch(e){}
-  location.reload();
+const S = {
+  all: [], alerts: [], meta: null,
+  series: {}, season: {}, ladder: {},
+  cat: '', lvl: '', q: '', sort: 'q-asc',
+  shown: 120, cur: null, chart: null, distChart: null
 };
 
-document.querySelectorAll('.tab').forEach(t=>{
-  t.onclick = () => {
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
-    t.classList.add('on');
-    const k = t.dataset.tab;
-    $('panel-timing').style.display = k==='timing'?'':'none';
-    $('panel-alerts').style.display = k==='alerts'?'':'none';
-    $('panel-locate').style.display = k==='locate'?'':'none';
-  };
-});
+const $ = id => document.getElementById(id);
+const fmtPct = v => (v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1) + '%');
+const fmtQ = v => (v == null ? '—' : (v * 100).toFixed(0) + '%');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ---------------- 到货价定位 ----------------
-async function doLocate(){
-  const name = $('locName').value.trim();
-  const price = parseFloat($('locPrice').value);
-  const box = $('locRes');
-  box.className = 'locres on';
-  if(!name){ box.innerHTML = '<div class="locnote">先填品种名，例如 番茄</div>'; return; }
-  if(!(price > 0)){ box.innerHTML = '<div class="locnote">填一个大于 0 的到货价</div>'; return; }
-  box.innerHTML = '<div class="loading" style="padding:28px">定位中…</div>';
-  try{
-    const resp = await fetch(`/api/locate?name=${encodeURIComponent(name)}&price=${price}`);
-    const r = await resp.json();
-    if(!resp.ok) throw new Error(r.detail || '查询失败');
-    if(!r.ok){ box.innerHTML = `<div class="locnote">${r.error}</div>`; return; }
+function badge(level) {
+  if (level === '低位' || level === '偏低') return 'b-low';
+  if (level === '偏高' || level === '高位') return 'b-high';
+  return 'b-mid';
+}
+function edge(level) {
+  if (level === '低位') return 'var(--cheap)';
+  if (level === '偏低') return 'var(--cheap)';
+  if (level === '偏高') return 'var(--dear)';
+  if (level === '高位') return 'var(--dear)';
+  return 'var(--line)';
+}
+function tierOf(level) {
+  if (level === '低位') return 'cheap';
+  if (level === '偏低') return 'cheap';
+  if (level === '偏高') return 'dear';
+  if (level === '高位') return 'dear';
+  return 'mid';
+}
 
-    const diff = r.vs_market_latest_pct;
-    let note = '';
-    if(r.out_of_range === 'above'){
-      note = `你的价超出该品种 ${r.sample_days} 天行情最高价（${r.market_max}），分位已饱和为 100%——
-              实际只比最高价高 ${diff>0?'+':''}${diff}%，别读成「贵很多」。`;
-    }else if(r.out_of_range === 'below'){
-      note = `你的价低于行情最低价（${r.market_min}），分位饱和为 0%——这是好消息，但相对位置同样不精确。`;
-    }else if(Math.abs(diff) < 5){
-      note = `你与行情最新价差不足 5%，而源站报价粒度 0.1 元，这个差距可能只是粒度噪声，别据此调整采购量。`;
+/* ---------------- 主题 ---------------- */
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('agri-theme', t); } catch (e) {}
+  if (S.chart) S.chart.dispose(), S.chart = null;
+  if (S.distChart) drawDist();
+}
+$('themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(cur);
+  if (S.cur) openDetail(S.cur);
+};
+
+/* ---------------- 启动 ---------------- */
+async function boot() {
+  try {
+    let data;
+    if (EMBEDDED) {
+      data = EMBEDDED;
+    } else {
+      const [meta, adv, alr] = await Promise.all([
+        fetch('/api/meta').then(r => r.json()),
+        fetch('/api/advisories?limit=2000').then(r => r.json()),
+        fetch('/api/alerts?limit=200').then(r => r.json())
+      ]);
+      data = { meta: meta.meta, advisories: adv.items, alerts: alr.items, series: {}, season: {}, ladder: {} };
     }
+    S.meta = data.meta;
+    S.all = data.advisories || [];
+    S.alerts = data.alerts || [];
+    S.series = data.series || {};
+    S.season = data.season || {};
+    S.ladder = data.ladder || {};
 
-    box.innerHTML = `
-      <div class="locgrid">
-        <div class="lockpi"><div class="k">你的到货价</div>
-          <div class="v">${r.my_price}<span style="font-size:12px;color:var(--muted)"> 元/${r.unit}</span></div></div>
-        <div class="lockpi"><div class="k">行情分位</div><div class="v">${q(r.my_quantile)}</div></div>
-        <div class="lockpi"><div class="k">行情区间</div><div class="v" style="font-size:15px">${r.market_min} ~ ${r.market_max}</div></div>
-        <div class="lockpi"><div class="k">参考动作</div><div class="v" style="font-size:15px;color:var(--brand)">${r.buy_multiplier.toFixed(2)}x</div></div>
-      </div>
-      <div style="font-size:13.5px;margin-bottom:12px">
-        <b>${r.action}</b>
-        <span style="color:var(--muted)">　行情中位 ${r.market_median} · 最新 ${r.market_latest} · 样本 ${r.sample_days} 天</span>
-      </div>
-      ${note ? `<div class="locnote">${note}</div>` : ''}
-      <div class="loccaveat">⚠️ ${r.caveat}</div>`;
-  }catch(e){
-    box.innerHTML = `<div class="locnote">${e.message}</div>`;
+    renderHeader();
+    renderChips();
+    drawDist();
+    render();
+  } catch (e) {
+    $('grid').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
   }
 }
-$('locBtn').onclick = doLocate;
-$('locPrice').addEventListener('keydown', e=>{ if(e.key==='Enter') doLocate(); });
-$('locName').addEventListener('keydown', e=>{ if(e.key==='Enter') doLocate(); });
 
-document.querySelectorAll('.rb').forEach(b=>{
-  b.onclick = () => {
-    document.querySelectorAll('.rb').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    DAYS = parseInt(b.dataset.days,10);
-    loadChart();
+function renderHeader() {
+  const m = S.meta || {};
+  $('range').innerHTML = `数据截至 <b>${esc(m.last_date || '—')}</b><br>${m.product_count || 0} 品种 · ${(m.record_count || 0).toLocaleString()} 条`;
+  const seasonN = S.all.filter(a => a.mode === 'season').length;
+  const staleN = S.all.filter(a => a.momentum_stale).length;
+  const lowN = S.all.filter(a => a.level === '低位' || a.level === '偏低').length;
+
+  $('k1').textContent = S.all.length;
+  $('k2').textContent = seasonN;
+  $('k3').textContent = lowN;
+  $('k1s').textContent = `覆盖 ${m.first_date || ''} ~ ${m.last_date || ''}`;
+  $('k2s').textContent = `${S.all.length - seasonN} 个降级口径`;
+  $('k3s').textContent = `偏高 / 高位 ${S.all.filter(a => a.level === '高位' || a.level === '偏高').length} 个`;
+
+  const cal = $('caliber');
+  cal.style.display = '';
+  if (seasonN === 0) {
+    cal.className = 'caliber';
+    cal.innerHTML = `<b>降级口径</b>：0/${S.all.length} 个品种有往年同期样本，所有结论按「近 90 天滚动」计算，不是「往年同期的位置」。`;
+  } else {
+    cal.className = 'caliber ok';
+    cal.innerHTML = `<b>口径</b>：${seasonN}/${S.all.length} 个品种使用「往年同期 ±21 天」季节基准；${staleN} 个品种价格连续 7 日未变动，动量项已剔除。`;
+  }
+}
+
+/* ---------------- 分布直方图 ---------------- */
+function drawDist() {
+  const el = $('distChart');
+  if (!el || typeof echarts === 'undefined') return;
+  if (!S.distChart) S.distChart = echarts.init(el);
+  const order = ['低位', '偏低', '正常', '偏高', '高位'];
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const color = {
+    '低位': dark ? '#4cc97a' : '#1e7e46',
+    '偏低': dark ? '#4cc97a' : '#5cb85c',
+    '正常': dark ? '#5b6573' : '#9aa7b4',
+    '偏高': dark ? '#e06c5c' : '#e07b39',
+    '高位': dark ? '#e06c5c' : '#c0392b'
   };
+  S.distChart.setOption({
+    grid: { left: 6, right: 6, top: 18, bottom: 20, containLabel: true },
+    xAxis: {
+      type: 'category', data: order,
+      axisLine: { lineStyle: { color: dark ? '#26303b' : '#e5e9f0' } },
+      axisTick: { show: false },
+      axisLabel: { color: dark ? '#9aa7b4' : '#8b94a3', fontSize: 10.5 }
+    },
+    yAxis: { type: 'value', show: false },
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: dark ? '#1a222b' : '#fff',
+      borderColor: dark ? '#26303b' : '#e5e9f0',
+      textStyle: { color: dark ? '#e6edf3' : '#1b1f24', fontSize: 12 },
+      formatter: p => `${p.name}：<b>${p.value}</b> 个品种（${(p.value / (S.all.length || 1) * 100).toFixed(0)}%）`
+    },
+    series: [{
+      type: 'bar', barWidth: '52%',
+      data: order.map(l => ({
+        value: S.all.filter(a => a.level === l).length,
+        itemStyle: { color: color[l], borderRadius: [4, 4, 0, 0] }
+      })),
+      label: { show: true, position: 'top', color: dark ? '#9aa7b4' : '#5b6573', fontSize: 10.5 }
+    }]
+  }, true);
+}
+
+/* ---------------- 筛选 ---------------- */
+function renderChips() {
+  const cats = CATS.map(c => {
+    const n = c.k ? S.all.filter(a => a.prod_cat === c.k).length : S.all.length;
+    return `<button class="chip${S.cat === c.k ? ' on' : ''}" data-cat="${esc(c.k)}">${c.label}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('catChips').innerHTML = cats;
+  $('catChips').querySelectorAll('.chip').forEach(b => {
+    b.onclick = () => { S.cat = b.dataset.cat; renderChips(); render(); };
+  });
+
+  const order = ['', '低位', '偏低', '正常', '偏高', '高位'];
+  $('lvlChips').innerHTML = order.map(l => {
+    const n = l ? S.all.filter(a => a.level === l).length : S.all.length;
+    return `<button class="chip${S.lvl === l ? ' on' : ''}" data-lvl="${esc(l)}">${l || '全部档位'}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('lvlChips').querySelectorAll('.chip').forEach(b => {
+    b.onclick = () => { S.lvl = b.dataset.lvl; renderChips(); render(); };
+  });
+}
+
+function filtered() {
+  let rows = S.all.slice();
+  if (S.cat) rows = rows.filter(a => a.prod_cat === S.cat);
+  if (S.lvl) rows = rows.filter(a => a.level === S.lvl);
+  if (S.q) {
+    const q = S.q.toLowerCase();
+    rows = rows.filter(a => String(a.prod_name).toLowerCase().includes(q));
+  }
+  const by = S.sort;
+  if (by === 'q-asc') rows.sort((a, b) => a.score - b.score);
+  else if (by === 'q-desc') rows.sort((a, b) => b.score - a.score);
+  else if (by === 'dev') rows.sort((a, b) => Math.abs(b.vs_season_median || 0) - Math.abs(a.vs_season_median || 0));
+  else rows.sort((a, b) => String(a.prod_name).localeCompare(String(b.prod_name), 'zh'));
+  return rows;
+}
+
+function cardHtml(a) {
+  const qs = a.season_quantile;
+  const qh = a.hist_quantile;
+  const dotAt = v => (v == null ? 0 : Math.max(0, Math.min(100, v * 100)));
+  const tags = [
+    a.mode === 'season' ? '<span class="tag t-season">同期基准</span>' : '<span class="tag t-hist">仅全历史</span>',
+    a.momentum_stale ? '<span class="tag t-stale">动量冻结</span>' : ''
+  ].join('');
+  return `
+  <div class="card" data-name="${esc(a.prod_name)}">
+    <div class="edge" style="background:${edge(a.level)}"></div>
+    <div class="top">
+      <div>
+        <div class="nm">${esc(a.prod_name)}</div>
+        <div class="meta">${esc(a.prod_cat || '—')}${a.place ? ' · ' + esc(a.place) : ''}</div>
+      </div>
+      <span class="badge ${badge(a.level)}">${esc(a.level)}</span>
+    </div>
+    <div class="price"><span class="n">${a.current_price}</span><span class="u">元/${esc(a.unit || '斤')}</span></div>
+    <div class="act"><span class="m">${a.buy_multiplier.toFixed(2)}×</span><span>${esc(a.action)}</span></div>
+    <div class="qbars">
+      <div class="qb"><span class="l">同期分位</span>
+        <span class="track"><span class="dot" style="left:${dotAt(qs)}%;background:var(--brand)"></span></span>
+        <span class="v">${fmtQ(qs)}</span></div>
+      <div class="qb"><span class="l">历史分位</span>
+        <span class="track"><span class="dot" style="left:${dotAt(qh)}%;background:var(--sub)"></span></span>
+        <span class="v">${fmtQ(qh)}</span></div>
+    </div>
+    <div class="tags">${tags}</div>
+  </div>`;
+}
+
+function render() {
+  const rows = filtered();
+  $('count').textContent = `${rows.length} / ${S.all.length} 个品种`;
+  if (!rows.length) {
+    $('grid').innerHTML = '<div class="empty">没有符合条件的品种，换个筛选试试</div>';
+    $('more').style.display = 'none';
+    return;
+  }
+  const page = rows.slice(0, S.shown);
+  $('grid').innerHTML = page.map(cardHtml).join('');
+  $('grid').querySelectorAll('.card').forEach(c => {
+    c.onclick = () => openDetail(c.dataset.name);
+  });
+  const rest = rows.length - page.length;
+  if (rest > 0) {
+    $('more').style.display = '';
+    $('more').innerHTML = `<button id="moreBtn">再显示 ${Math.min(120, rest)} 个（剩余 ${rest}）</button>`;
+    $('moreBtn').onclick = () => { S.shown += 120; render(); };
+  } else {
+    $('more').style.display = 'none';
+  }
+}
+
+/* ---------------- 详情 ---------------- */
+function openDetail(name) {
+  const a = S.all.find(x => x.prod_name === name);
+  if (!a) return;
+  S.cur = name;
+  $('mask').classList.add('on');
+  $('mtitle').textContent = a.prod_name;
+  $('msub').textContent = `${a.prod_cat || '—'}${a.place ? ' · 产地 ' + a.place : ''} · 历史 ${a.history_days} 天`;
+
+  $('mkpi').innerHTML = `
+    <div><div class="k">当前价</div><div class="v">${a.current_price}<span style="font-size:11px;color:var(--muted)"> 元/${esc(a.unit || '斤')}</span></div></div>
+    <div><div class="k">同期分位</div><div class="v">${fmtQ(a.season_quantile)}</div></div>
+    <div><div class="k">建议倍数</div><div class="v" style="color:var(--brand)">${a.buy_multiplier.toFixed(2)}×</div></div>
+    <div><div class="k">可信度</div><div class="v" style="font-size:15px">${esc(a.confidence)}</div></div>`;
+
+  const ref = S.season[name];
+  $('mlegend').innerHTML = ref && ref.available
+    ? `<span><i style="background:var(--brand);opacity:.18"></i>往年同期区间 P25–P75（${ref.sample} 个样本）</span>
+       <span><i style="background:var(--brand)"></i>同期中位 ${ref.median}</span>
+       <span><i style="background:var(--sub)"></i>当前价 ${a.current_price}</span>`
+    : `<span>该品种暂无往年同期样本（不足 20 条），仅显示历史走势</span>`;
+
+  drawChart(name, a, ref);
+  $('myPrice').value = '';
+  $('locres').className = 'locres';
+  $('locres').innerHTML = '';
+}
+
+function drawChart(name, a, ref) {
+  const pts = S.series[name];
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const el = $('chart');
+  if (!pts || !pts.length) { el.innerHTML = '<div class="empty">该品种无序列数据</div>'; return; }
+  if (S.chart) S.chart.dispose();
+  S.chart = echarts.init(el);
+
+  const xs = pts.map(p => p[0]);
+  const ys = pts.map(p => p[1]);
+  const axis = dark ? '#26303b' : '#e5e9f0';
+  const label = dark ? '#9aa7b4' : '#8b94a3';
+
+  const markArea = (ref && ref.available) ? {
+    silent: true,
+    itemStyle: {
+      color: dark ? 'rgba(63,191,149,.20)' : 'rgba(14,122,95,.13)',
+      borderColor: dark ? 'rgba(63,191,149,.45)' : 'rgba(14,122,95,.30)',
+      borderWidth: 1
+    },
+    label: {
+      show: true, position: 'insideTopLeft',
+      formatter: `往年同期 P25–P75`,
+      color: dark ? 'rgba(63,191,149,.95)' : 'rgba(14,122,95,.9)',
+      fontSize: 10
+    },
+    data: [[{ yAxis: ref.p25 }, { yAxis: ref.p75 }]]
+  } : undefined;
+  const markLine = (ref && ref.available) ? {
+    silent: true, symbol: 'none',
+    lineStyle: { type: 'dashed', color: dark ? '#3fbf95' : '#0e7a5f', width: 1 },
+    label: { formatter: '同期中位 ' + ref.median, color: dark ? '#3fbf95' : '#0e7a5f', fontSize: 10.5, position: 'insideEndTop' },
+    data: [{ yAxis: ref.median }]
+  } : undefined;
+
+  S.chart.setOption({
+    grid: { left: 8, right: 16, top: 26, bottom: 44, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: dark ? '#1a222b' : '#fff',
+      borderColor: axis,
+      textStyle: { color: dark ? '#e6edf3' : '#1b1f24', fontSize: 12 },
+      formatter: p => `${p[0].axisValue}<br/><b>${p[0].data} 元/${a.unit || '斤'}</b>`
+    },
+    xAxis: {
+      type: 'category', data: xs, boundaryGap: false,
+      axisLine: { lineStyle: { color: axis } }, axisTick: { show: false },
+      axisLabel: { color: label, fontSize: 10.5, hideOverlap: true }
+    },
+    yAxis: {
+      type: 'value', scale: true,
+      name: `元/${a.unit || '斤'}`, nameTextStyle: { color: label, fontSize: 10.5 },
+      axisLabel: { color: label, fontSize: 10.5 },
+      splitLine: { lineStyle: { color: dark ? '#1f2833' : '#f0f3f6' } }
+    },
+    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 10, borderColor: axis }],
+    series: [{
+      type: 'line', data: ys, symbol: 'none', smooth: false,
+      lineStyle: { width: 1.8, color: dark ? '#3fbf95' : '#0e7a5f' },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: dark ? 'rgba(63,191,149,.22)' : 'rgba(14,122,95,.16)' },
+          { offset: 1, color: 'rgba(14,122,95,0)' }
+        ])
+      },
+      markArea, markLine
+    }]
+  }, true);
+  S.chart.resize();
+}
+
+/* ---------------- 到货价定位 ---------------- */
+function weightedQuantile(pairs, x) {
+  let below = 0, equal = 0, total = 0;
+  for (const [p, c] of pairs) { total += c; if (p < x) below += c; else if (p === x) equal += c; }
+  if (!total) return null;
+  return (below + 0.5 * equal) / total;
+}
+function levelOf(q) {
+  for (const [th, lv, act, m] of LEVELS) if (q < th) return { lv, act, m };
+  return { lv: '高位', act: '建议减量观望、评估替代产地', m: 0.60 };
+}
+async function doLocate() {
+  const name = S.cur;
+  const price = parseFloat($('myPrice').value);
+  const box = $('locres');
+  box.className = 'locres on';
+  if (!(price > 0)) { box.innerHTML = '<div class="locnote">填一个大于 0 的到货价</div>'; return; }
+
+  let r = null;
+  const ladder = S.ladder[name];
+  if (ladder && ladder.length) {
+    const total = ladder.reduce((s, p) => s + p[1], 0);
+    if (total < 30) { box.innerHTML = '<div class="locnote">该品种行情样本不足 30 天，无法定位</div>'; return; }
+    const q = weightedQuantile(ladder, price);
+    const prices = [];
+    for (const [p, c] of ladder) for (let i = 0; i < c; i++) prices.push(p);
+    prices.sort((x, y) => x - y);
+    const med = prices.length % 2
+      ? prices[(prices.length - 1) / 2]
+      : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2;
+    const lo = prices[0], hi = prices[prices.length - 1], latest = prices[prices.length - 1];
+    const lv = levelOf(q);
+    r = {
+      ok: true, my_price: price, my_quantile: q, market_median: med,
+      market_min: lo, market_max: hi, market_latest: a_latest(name),
+      vs_market_latest_pct: (price - a_latest(name)) / a_latest(name) * 100,
+      level: lv.lv, action: lv.act, buy_multiplier: lv.m,
+      out_of_range: price > hi ? 'above' : (price < lo ? 'below' : null),
+      sample_days: total
+    };
+  } else {
+    try {
+      const resp = await fetch(`/api/locate?name=${encodeURIComponent(name)}&price=${price}`);
+      r = await resp.json();
+      if (!resp.ok) throw new Error(r.detail || '查询失败');
+    } catch (e) { box.innerHTML = '<div class="locnote">' + esc(e.message) + '</div>'; return; }
+  }
+  if (!r || !r.ok) { box.innerHTML = '<div class="locnote">' + esc((r && r.error) || '无法定位') + '</div>'; return; }
+
+  const diff = r.vs_market_latest_pct;
+  let note = '';
+  if (r.out_of_range === 'above') note = `你的价超出该品种行情最高价（${r.market_max}），分位已饱和为 100%——实际只比最高价高 ${diff > 0 ? '+' : ''}${diff.toFixed(1)}%，别读成「贵很多」。`;
+  else if (r.out_of_range === 'below') note = `你的价低于行情最低价（${r.market_min}），分位饱和为 0%——这是好消息，但相对位置同样不精确。`;
+  else if (Math.abs(diff) < 5) note = `你与行情最新价差不足 5%，而源站粒度 0.1 元，这个差距可能只是粒度噪声。`;
+
+  box.innerHTML = `
+    <div class="big">${esc(r.action)}　<span style="color:var(--brand);font-weight:680">${r.buy_multiplier.toFixed(2)}×</span></div>
+    <div style="font-size:12.5px;color:var(--muted)">
+      你的价 ${r.my_price} · 行情分位 <b>${fmtQ(r.my_quantile)}</b> · 区间 ${r.market_min}~${r.market_max} · 中位 ${r.market_median} · 样本 ${r.sample_days} 天
+    </div>
+    ${note ? `<div class="locnote">${esc(note)}</div>` : ''}
+    <div style="font-size:11px;color:var(--sub);margin-top:8px">按行情分布定位，不是你在自己渠道里的真实相对价；仅当你与行情同向波动时成立。</div>`;
+}
+function a_latest(name) {
+  const pts = S.series[name];
+  if (pts && pts.length) return pts[pts.length - 1][1];
+  const a = S.all.find(x => x.prod_name === name);
+  return a ? a.current_price : 0;
+}
+
+/* ---------------- 事件 ---------------- */
+let t = null;
+$('q').oninput = e => {
+  clearTimeout(t);
+  t = setTimeout(() => { S.q = e.target.value.trim(); S.shown = 120; render(); }, 150);
+};
+$('sort').onchange = e => { S.sort = e.target.value; render(); };
+$('closeBtn').onclick = () => $('mask').classList.remove('on');
+$('mask').onclick = e => { if (e.target.id === 'mask') $('mask').classList.remove('on'); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('mask').classList.remove('on');
+  if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
+});
+$('locBtn').onclick = doLocate;
+$('myPrice').addEventListener('keydown', e => { if (e.key === 'Enter') doLocate(); });
+window.addEventListener('resize', () => {
+  if (S.chart) S.chart.resize();
+  if (S.distChart) S.distChart.resize();
 });
 
-window.addEventListener('resize', ()=>{ if(chart) chart.resize(); });
+/* 主题初始化 */
+(function () {
+  let saved = null;
+  try { saved = localStorage.getItem('agri-theme'); } catch (e) {}
+  if (!saved) saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+})();
 
-loadData();
+boot();
 </script>
 </body>
 </html>
