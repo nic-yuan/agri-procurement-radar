@@ -171,7 +171,27 @@ git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 ls-
 - Pages 有 **10 分钟缓存**，推完立刻看会以为失败
 - 若两种都不通：切代理节点，或等几分钟（源站侧限流也会表现为握手失败）
 
-### 4.3 仓库膨胀（必须提前决定）
+### 4.3 git 完全不通时的备用通道：GitHub REST API
+
+实测：**api.github.com 可达而 github.com 不可达**的情况经常出现。此时用 API 直接建提交，绕开 git 协议。
+
+顺序（空仓库有个坑）：
+
+1. **空仓库不能用 Git Data API** → `POST /git/blobs` 直接返回 `409 Git Repository is empty`
+2. 先用 Contents API 种一个文件把分支建出来：
+   `PUT /repos/{o}/{r}/contents/README.md`，body `{message, content: base64, branch:"main"}`
+3. 逐个 `POST /git/blobs`（base64）→ 收集返回的 sha
+4. `POST /git/trees`，带 `base_tree`（父提交的 tree sha）
+5. `POST /git/commits`，带 `parents:[父提交 sha]`
+6. `PATCH /git/refs/heads/main`，带 `{sha, force:true}`
+7. `POST /pages` 开 Pages
+
+注意：
+- 大 body 用 curl 的 `--data-binary "@body.json"` 从文件读，别在命令行拼
+- 这台机器上 **Python 的 urllib/SSL 会 `UNEXPECTED_EOF`**，用 **curl 更稳**
+- 13 个文件（含 4 张截图）全程约 40 秒
+
+### 4.4 仓库膨胀（必须提前决定）
 
 单文件 2~3 MB，每 3 天提交一次 → **一年 240 MB**。三选一：
 
@@ -207,6 +227,8 @@ git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 ls-
 | 6 | 代理方向因工具而异，且会**随时间翻转** | 见 4.2：同一天内直连/代理互有胜负，必须每次用 `ls-remote` 探测后再推；curl 与 git 的结论常常相反 |
 | 7 | 单文件体积 × 提交频率 | 见 4.3 |
 | 8 | Pages 缓存 10 分钟 | 推完等一会儿再验 |
+| 9 | **主题只写了浅色 token** | combined 选择器 `html[data-theme="light"], html[data-theme="dark"]` 给的是浅色值，若不同时写一个独立的 `html[data-theme="dark"]` 块，暗色会被浅色覆盖——**表现为"点切换没反应"**，而且它会压住页面自带的 dark 块（同特异性、位置更靠后）。验收必须比对明暗两张截图的哈希 |
+| 10 | **git 通道整体不可用时** | 见 4.4；api.github.com 常比 github.com 可达 |
 
 ---
 
