@@ -68,6 +68,30 @@ html[data-theme="dark"] {
   --chart-font: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
 }
 
+/* 暗色token 必须单独定义：上面那个 combined 选择器给的是浅色值，
+   若不补这一块，会把浅色强加到 dark 主题上（表现为"点切换没反应"），
+   因为两者特异性相同、主题样式位置更靠后，会压住页面自带的 dark 块。 */
+html[data-theme="dark"] {
+  --bg: #14110e;
+  --card: #1a1613;
+  --card2: #201b17;
+  --text: #ece5dc;
+  --muted: #a89d90;
+  --sub: #7d7367;
+  --line: #332b24;
+  --line2: #271f1a;
+  --brand: #e08b5c;
+  --brand-soft: #2a1a12;
+  --brand-line: #4a2c1c;
+  --cheap: #7ba86f;
+  --cheap-soft: #12210f;
+  --dear: #e08b5c;
+  --dear-soft: #2a1a12;
+  --warn: #e0b35c;
+  --warn-soft: #2a2114;
+  --warn-line: #4a3a17;
+}
+
 body { font-size: 14px; }
 header { background: var(--bg); border-bottom: 1px solid var(--line); }
 .logo h1 { font-family: Georgia, "Times New Roman", "Songti SC", serif; font-size: 17px; font-weight: 500; }
