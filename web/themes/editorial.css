@@ -5,9 +5,9 @@
    判决：衬线标题 + 暖纸底 + hairline 分隔 + 无框无影 + 砖红唯一强调
 
    【使用方式】
-     <link rel="stylesheet" href="themes/editorial.css">
-     必须排在页面基础 <style> **之后**（否则布局规则被基础样式覆盖，
-     会出现"配色生效、布局没生效"的半生效现象）。
+     在页面 head 末尾引用：link rel="stylesheet" href="themes/editorial.css"
+     （即排在页面基础 style **之后**，否则布局规则被基础样式覆盖，
+     会出现"配色生效、布局没生效"的半生效现象）
      构建单文件时由 build_demo.py 内联替换。
 
    【只改 tokens，不改结构】

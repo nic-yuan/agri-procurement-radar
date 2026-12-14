@@ -150,13 +150,17 @@ def self_check(html: str, payload: dict) -> list[str]:
     size_mb = len(html.encode("utf-8")) / 1024 / 1024
     if size_mb > 3.5:
         problems.append("体积 %.2f MB 超过 3.5 MB" % size_mb)
-    if re.search(r"<script[^>]+src=", html):
+
+    # 只在 style/script 之外找外链，否则会把 CSS 注释里的示例代码误判成真引用
+    outside = re.sub(r"<style[^>]*>.*?</style>", "", html, flags=re.S | re.I)
+    outside = re.sub(r"<script[^>]*>.*?</script>", "", outside, flags=re.S | re.I)
+    if re.search(r"<script[^>]+src=", outside):
         problems.append("仍有外链 <script src=...>，离线打开会失败")
-    if re.search(r"<link[^>]+rel=[\"']stylesheet", html):
+    if re.search(r"<link[^>]+rel=[\"']stylesheet", outside):
         problems.append("仍有外链样式表，离线打开会丢样式")
-    if "cdn.jsdelivr" in html:
+    if "cdn.jsdelivr" in outside:
         problems.append("仍引用 CDN")
-    if "cdnjs.cloudflare" in html:
+    if "cdnjs.cloudflare" in outside:
         problems.append("仍引用 CDN")
 
     m = re.search(re.escape(DATA_OPEN) + r"(.*)" + re.escape(DATA_CLOSE), html, re.S)

@@ -144,14 +144,32 @@ python scripts/screenshot_demo.py
    ```
 4. 地址：`https://<owner>.github.io/<repo>/`
 
-### 4.2 推送（国内必看）
+### 4.2 推送（国内必看：今天实测翻转过三次）
 
-- git 直连 `github.com` 经常不通，**走代理**：
-  ```bash
-  git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 push origin main
-  ```
-- 注意方向可能相反：**curl 直连通、走代理不通**；git 反过来。诊断时两边都试。
-- Pages 有 **10 分钟缓存**，推完立刻看会以为失败。
+**不要假定"直连行"或"代理行"——每次推送前先探测，两种都试。**
+
+同一天内实测到的三种状态：
+
+| 状态 | 直连 | 代理 |
+|---|---|---|
+| 早间 | ❌ `Could not connect` | ✅ 推送成功 |
+| 午间 | ❌ 超时 | ✅ dry-run 通过 |
+| 傍晚 | ✅ 1.1 秒通 | ❌ `schannel: failed to receive handshake` |
+
+探测命令（用 `ls-remote`，不动远端）：
+
+```bash
+# 直连
+git -c http.proxy= -c https.proxy= ls-remote --heads origin
+# 走代理
+git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 ls-remote --heads origin
+```
+
+哪个 exit 0 就用哪个推。**curl 与 git 的结果经常相反**（curl 直连 200 时 git 直连可能不通），所以必须分别探测，不能用一个推断另一个。
+
+其他：
+- Pages 有 **10 分钟缓存**，推完立刻看会以为失败
+- 若两种都不通：切代理节点，或等几分钟（源站侧限流也会表现为握手失败）
 
 ### 4.3 仓库膨胀（必须提前决定）
 
@@ -186,7 +204,7 @@ python scripts/screenshot_demo.py
 | 3 | 主题变量选择器特异性不足 | 用 `html[data-theme="light"], html[data-theme="dark"]`（0,1,1）压过 `:root`（0,1,0） |
 | 4 | Python `%` 格式化 + 中文百分号 | `100%——` 触发 `ValueError`；字面 `%` 写成 `%%`，或用 f-string |
 | 5 | PowerShell 5.1 读无 BOM 的 UTF-8 脚本 | 中文吞引号 → 诡异解析错误；写脚本时带 BOM |
-| 6 | 代理方向因工具而异 | 见 4.2；诊断必须 curl 与 git 分别试 |
+| 6 | 代理方向因工具而异，且会**随时间翻转** | 见 4.2：同一天内直连/代理互有胜负，必须每次用 `ls-remote` 探测后再推；curl 与 git 的结论常常相反 |
 | 7 | 单文件体积 × 提交频率 | 见 4.3 |
 | 8 | Pages 缓存 10 分钟 | 推完等一会儿再验 |
 
