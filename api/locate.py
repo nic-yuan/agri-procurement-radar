@@ -85,12 +85,14 @@ def main(argv: list[str] | None = None) -> int:
     print("对应建议        : %s（参考倍数 %.2f×）" % (result["action"], result["buy_multiplier"]))
     print("行情样本        : %d 天" % result["sample_days"])
     if result["out_of_range"] == "above":
-        print("⚠️ 你的价超出该品种 90 天行情最高价，分位数已饱和为 100%%——"
+        print("⚠️ 你的价超出该品种行情最高价（%.2f，样本 %d 天），分位数已饱和为 100%%——"
               "别把它读成「比历史最贵还贵很多」，实际只比最高价高 %+.1f%%。"
-              % (result["vs_market_latest_pct"] or 0))
+              % (result["market_max"], result["sample_days"],
+                 result["vs_market_latest_pct"] or 0))
     elif result["out_of_range"] == "below":
-        print("⚠️ 你的价低于该品种 90 天行情最低价，分位数已饱和为 0%——"
-              "这是好消息，但同样不代表相对位置更精确。")
+        print("⚠️ 你的价低于该品种行情最低价（%.2f，样本 %d 天），分位数已饱和为 0%%——"
+              "这是好消息，但同样不代表相对位置更精确。"
+              % (result["market_min"], result["sample_days"]))
     elif abs(result["vs_market_latest_pct"] or 0) < 5:
         print("ℹ️ 你与新发地最新价的差异不足 5%，而源站报价粒度为 0.1 元，"
               "这个差距可能只是报价粒度噪声，别据此调整采购量。")
