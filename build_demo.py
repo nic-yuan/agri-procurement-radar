@@ -44,6 +44,9 @@ OUT_DIR = ROOT / "docs"
 OUT_FILE = OUT_DIR / "index.html"
 
 ECHARTS_TAG = '<script src="vendor/echarts.min.js"></script>'
+# 统一主题：所有站点共用同一份 CSS，构建时内联，保证单文件离线可用
+THEME_LINK = '<link rel="stylesheet" href="themes/editorial.css">'
+THEME_CSS = ROOT / "web" / "themes" / "editorial.css"
 EMBED_ANCHOR = 'const EMBEDDED = window.__DATA__ || null;'
 DATA_OPEN, DATA_CLOSE = '/*__DATA__*/', '/*__END__*/'
 
@@ -132,6 +135,13 @@ def render(payload: dict, inline_echarts: bool) -> str:
         html = html.replace(ECHARTS_TAG, "<script>%s</script>" % lib)
     else:
         html = html.replace(ECHARTS_TAG, "<!-- echarts 未内联（--no-echarts） -->")
+
+    # 内联统一主题
+    if THEME_LINK in html:
+        if not THEME_CSS.exists():
+            raise SystemExit("[x] 缺少主题 %s" % THEME_CSS)
+        css = THEME_CSS.read_text(encoding="utf-8")
+        html = html.replace(THEME_LINK, '<style data-theme="editorial">\n%s\n</style>' % css)
     return html
 
 
@@ -142,6 +152,8 @@ def self_check(html: str, payload: dict) -> list[str]:
         problems.append("体积 %.2f MB 超过 3.5 MB" % size_mb)
     if re.search(r"<script[^>]+src=", html):
         problems.append("仍有外链 <script src=...>，离线打开会失败")
+    if re.search(r"<link[^>]+rel=[\"']stylesheet", html):
+        problems.append("仍有外链样式表，离线打开会丢样式")
     if "cdn.jsdelivr" in html:
         problems.append("仍引用 CDN")
     if "cdnjs.cloudflare" in html:

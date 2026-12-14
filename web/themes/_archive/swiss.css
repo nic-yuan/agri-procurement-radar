@@ -1,0 +1,83 @@
+/* Variant 1 · Swiss / Grid
+   参考：Tabler（42k★）的密集数据感 + shadcn 的克制原则
+   要点：零圆角、无阴影、hairline 分层、单一信号色、微标签用字距区分 */
+html[data-theme="light"],
+html[data-theme="dark"] {
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+  --shadow-lg: none;
+  --brand: #c2410c;
+  --brand-soft: #fdf1e9;
+  --brand-line: #f3d3bf;
+  --cheap: #15803d;
+  --cheap-soft: #eaf4ee;
+  --dear: #b91c1c;
+  --dear-soft: #fbeaea;
+  --line: #d7dbe0;
+  --line2: #eceef1;
+  --chart-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+}
+html[data-theme="dark"] {
+  --bg: #0d1117;
+  --card: #141a21;
+  --card2: #191f27;
+  --line: #2a323d;
+  --line2: #1e252e;
+  --brand: #f97316;
+  --brand-soft: #2a1a10;
+  --brand-line: #4a2e18;
+  --cheap: #3fb950;
+  --cheap-soft: #10241a;
+  --dear: #e5534b;
+  --dear-soft: #2a1618;
+}
+
+header { border-bottom: 2px solid var(--text); }
+.logo-badge { border-radius: 0; background: var(--text); color: var(--bg); font-size: 14px; }
+.logo h1 { font-size: 15px; letter-spacing: -.1px; }
+
+.hero h2 { font-size: 23px; font-weight: 700; letter-spacing: -.5px; line-height: 1.4; }
+.hero .lead { font-size: 12.5px; max-width: 62ch; }
+
+.kpi, .dist, .card { border: 1px solid var(--line); box-shadow: none; }
+.kpi { padding: 11px 13px; }
+.kpi .k, .dist .t, .loclab, .mkpi .k {
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.kpi .v { font-size: 22px; font-weight: 700; }
+
+.caliber { border-radius: 0; border-left-width: 3px; font-size: 12px; }
+
+.chip { border-radius: 0; font-size: 12px; padding: 5px 10px; }
+.chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.search input, .sel, .locrow input { border-radius: 0; }
+
+.card { padding: 13px 14px; }
+.card:hover { transform: none; box-shadow: none; border-color: var(--text); }
+.card .edge { width: 2px; }
+.nm { font-size: 14px; font-weight: 650; }
+.meta { font-size: 10.5px; letter-spacing: .02em; }
+.badge { border-radius: 0; font-size: 10px; letter-spacing: .06em; padding: 1px 6px; }
+.price .n { font-size: 24px; font-weight: 700; }
+.act { font-size: 12px; }
+
+.qb .track { height: 3px; background: var(--line2); }
+.qb .dot { width: 7px; height: 7px; top: -2px; border-radius: 0; transform: translateX(-50%) rotate(45deg); border: none; }
+.tag { border-radius: 0; font-size: 9.5px; letter-spacing: .04em; }
+
+.toolbar { border-bottom: 1px solid var(--line); }
+.tabs { display: none; }
+
+.mask { backdrop-filter: none; background: rgba(10, 14, 20, .62); }
+.modal { border-radius: 0; border: 1px solid var(--text); }
+.mhd { border-bottom: 2px solid var(--text); }
+.mkpi div { border-radius: 0; border: 1px solid var(--line); }
+.locrow button { border-radius: 0; }
+.locnote { border-radius: 0; border-left: 3px solid var(--warn); }
+.loccaveat { font-size: 11.5px; }
+
+.foot { border-top: 1px solid var(--line); }

@@ -1,0 +1,114 @@
+/* Variant 2 · Editorial
+   参考：Stripe Press / 严肃财经媒体的数据版式
+   要点：衬线标题、暖纸底、无卡片框（用 hairline 分隔）、大留白、砖红唯一强调 */
+html[data-theme="light"],
+html[data-theme="dark"] {
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+  --shadow-lg: none;
+  --bg: #fbf9f4;
+  --card: #fffdf9;
+  --card2: #f7f3ea;
+  --text: #1a1714;
+  --muted: #5c554c;
+  --sub: #8c8478;
+  --line: #e3dccf;
+  --line2: #efe9dd;
+  --brand: #9a3412;
+  --brand-soft: #f8ede5;
+  --brand-line: #e6cebf;
+  --cheap: #3f6a3c;
+  --cheap-soft: #eef3ec;
+  --dear: #9a3412;
+  --dear-soft: #f8ede5;
+  --warn: #92600a;
+  --warn-soft: #fbf3e2;
+  --warn-line: #e8d5ab;
+  --chart-font: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+}
+
+body { font-size: 14px; }
+header { background: var(--bg); border-bottom: 1px solid var(--line); }
+.logo h1 { font-family: Georgia, "Times New Roman", "Songti SC", serif; font-size: 17px; font-weight: 500; }
+.logo-badge { background: transparent; color: var(--brand); border: 1px solid var(--brand-line); border-radius: 0; }
+
+.hero { grid-template-columns: 1.45fr .55fr; padding-top: 34px; }
+.hero h2 {
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  font-size: 27px; font-weight: 500; line-height: 1.34; letter-spacing: -.2px;
+}
+.hero h2 em { color: var(--brand); font-style: italic; }
+.hero .lead { font-size: 13.5px; line-height: 1.75; color: var(--muted); max-width: 58ch; }
+
+.kpis { gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 22px; }
+.kpi { border: none; border-radius: 0; background: transparent; padding: 14px 0 14px 0; box-shadow: none; }
+.kpi + .kpi { border-left: 1px solid var(--line); padding-left: 18px; }
+.kpi .k { font-size: 11px; letter-spacing: .04em; color: var(--sub); }
+.kpi .v {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px; font-weight: 400; letter-spacing: -.5px;
+}
+.kpi .s { font-size: 10.5px; }
+
+.dist { border: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; }
+.dist .t { font-size: 11px; letter-spacing: .04em; }
+
+.caliber { border-radius: 0; background: transparent; border: 1px solid var(--line); border-left: 3px solid var(--brand); color: var(--muted); }
+.caliber.ok { background: transparent; border-color: var(--line); border-left-color: var(--brand); color: var(--muted); }
+.caliber b { color: var(--text); }
+
+.toolbar { background: var(--bg); border-bottom: 1px solid var(--line); }
+.chip { border-radius: 0; border: none; border-bottom: 2px solid transparent; background: transparent; padding: 6px 8px; color: var(--muted); }
+.chip:hover { color: var(--text); border-color: var(--line); }
+.chip.on { background: transparent; border-bottom-color: var(--brand); color: var(--brand); font-weight: 600; }
+.chip .n { opacity: .55; }
+.search input, .sel { border-radius: 0; background: transparent; border: 1px solid var(--line); }
+
+/* 卡片改成报纸式竖列（hairline 分隔），避免四列网格的错位 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0 30px;
+  border-top: 1px solid var(--line);
+}
+.card {
+  border: none; border-radius: 0; border-bottom: 1px solid var(--line);
+  background: transparent; box-shadow: none;
+  padding: 17px 0 15px; display: block;
+}
+.card:hover { transform: none; box-shadow: none; background: var(--card2); }
+.card .edge { display: none; }
+.card .top { margin-bottom: 8px; }
+.card .top > .badge {
+  display: inline-block; margin-top: 6px; background: transparent;
+  border: 1px solid currentColor; border-radius: 0; padding: 0 5px; font-size: 9.5px; font-weight: 500;
+}
+.nm { font-family: Georgia, "Times New Roman", "Songti SC", serif; font-size: 17px; font-weight: 500; }
+.meta { font-size: 10.5px; }
+.price { margin-bottom: 2px; }
+.price .n { font-family: Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 400; }
+.act { margin: 8px 0; font-size: 12px; }
+.act .m { font-weight: 700; }
+.qbars { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line2); gap: 4px; }
+.qb .l { width: 48px; font-size: 10px; }
+.qb .track { height: 2px; }
+.qb .dot { width: 7px; height: 7px; top: -3px; border-radius: 50%; border: none; }
+.tags { margin-top: 8px; justify-content: flex-start; }
+.tag { background: transparent; border: 1px solid var(--line); border-radius: 0; color: var(--sub); font-size: 9px; }
+
+.modal { border-radius: 0; border: 1px solid var(--line); background: var(--bg); }
+.mhd { border-bottom: 1px solid var(--line); background: var(--bg); }
+.mhd h3 { font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 500; }
+.mkpi div { border-radius: 0; background: transparent; border: none; border-left: 1px solid var(--line); }
+.mkpi div:first-child { border-left: none; }
+.mkpi .v { font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 400; }
+.locrow input { border-radius: 0; background: transparent; }
+.locrow button { border-radius: 0; }
+.locnote { border-radius: 0; border-left: 3px solid var(--warn); }
+.foot { border-top: 1px solid var(--line); }
+
+@media (max-width: 980px) {
+  .card { grid-template-columns: 1fr; gap: 8px; }
+  .tags { justify-content: flex-start; }
+}

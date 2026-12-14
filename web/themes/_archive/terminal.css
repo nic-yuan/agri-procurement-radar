@@ -1,0 +1,95 @@
+/* Variant 3 · Terminal / Data
+   参考：Bloomberg 终端、k9s、htop 的信息密度
+   要点：等宽字体、深底、磷光绿强调、虚线框、表格化、零装饰 */
+html[data-theme="light"],
+html[data-theme="dark"] {
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+  --shadow-lg: none;
+  --bg: #0a0d0b;
+  --card: #101512;
+  --card2: #151b17;
+  --text: #c9d5c7;
+  --muted: #8b9789;
+  --sub: #64705f;
+  --line: #243027;
+  --line2: #1a231d;
+  --brand: #7bd88f;
+  --brand-soft: #12261a;
+  --brand-line: #1f3d28;
+  --cheap: #7bd88f;
+  --cheap-soft: #12261a;
+  --dear: #e3867a;
+  --dear-soft: #2a1714;
+  --warn: #e3b341;
+  --warn-soft: #2a2214;
+  --warn-line: #4a3a17;
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Courier New", monospace;
+  --chart-font: ui-monospace, Consolas, "Courier New", monospace;
+}
+
+body {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  background-image:
+    linear-gradient(var(--line2) 1px, transparent 1px);
+  background-size: 100% 32px;
+}
+.wrap { max-width: 1400px; }
+header { background: var(--bg); border-bottom: 1px solid var(--line); }
+.logo-badge { background: transparent; border: 1px solid var(--brand); color: var(--brand); border-radius: 0; font-size: 13px; }
+.logo h1 { font-family: var(--mono); font-size: 14px; letter-spacing: .02em; font-weight: 600; }
+.logo p { font-size: 10.5px; }
+.range { font-size: 11px; }
+.icon-btn { border-radius: 0; background: transparent; }
+
+.hero h2 { font-size: 19px; font-weight: 600; letter-spacing: -.2px; line-height: 1.5; }
+.hero h2 em { color: var(--brand); }
+.hero .lead { font-size: 11.5px; color: var(--muted); }
+.kpis { gap: 10px; }
+.kpi, .dist { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
+.kpi { padding: 10px 12px; }
+.kpi .k, .dist .t { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--sub); }
+.kpi .v { font-size: 20px; font-weight: 600; color: var(--brand); }
+.kpi .s { font-size: 9.5px; }
+.kpi .v#k3 { color: var(--brand) !important; }
+
+.caliber { background: transparent; border: 1px dashed var(--warn-line); border-left: 2px solid var(--warn); color: var(--warn); border-radius: 0; font-size: 11px; }
+.caliber.ok { background: transparent; border-color: var(--brand-line); border-left-color: var(--brand); color: var(--muted); }
+
+.toolbar { background: var(--bg); border-bottom: 1px dashed var(--line); }
+.search input, .sel, .locrow input { background: transparent; border: 1px solid var(--line); border-radius: 0; font-family: var(--mono); font-size: 12px; }
+.chip { border-radius: 0; border: 1px solid var(--line); background: transparent; font-family: var(--mono); font-size: 11.5px; }
+.chip.on { background: var(--brand); border-color: var(--brand); color: #0a0d0b; font-weight: 600; }
+
+.grid { grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 9px; }
+.card { background: transparent; border: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 11px 12px; }
+.card:hover { transform: none; box-shadow: none; border-color: var(--brand); background: var(--card2); }
+.card .edge { width: 2px; }
+.nm { font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.meta { font-size: 10px; color: var(--sub); }
+.badge { border-radius: 0; font-size: 9.5px; letter-spacing: .06em; padding: 1px 5px; border: 1px solid currentColor; background: transparent !important; }
+.price .n { font-size: 21px; font-weight: 600; color: var(--text); }
+.act { font-size: 11px; margin: 7px 0; }
+.act .m { color: var(--brand); }
+.qbars { border-top: 1px dashed var(--line2); padding-top: 7px; }
+.qb { font-size: 10px; }
+.qb .l { width: 50px; font-size: 9.5px; }
+.qb .track { height: 2px; background: var(--line2); }
+.qb .dot { width: 6px; height: 6px; top: -2px; border-radius: 0; border: none; }
+.tag { background: transparent; border: 1px solid var(--line); border-radius: 0; font-size: 9px; color: var(--sub); letter-spacing: .04em; }
+.t-season { color: var(--brand); border-color: var(--brand-line); }
+.t-stale { color: var(--warn); border-color: var(--warn-line); }
+
+.mask { background: rgba(0, 0, 0, .78); backdrop-filter: none; }
+.modal { background: var(--bg); border: 1px solid var(--brand); border-radius: 0; }
+.mhd { background: var(--bg); border-bottom: 1px dashed var(--line); }
+.mhd h3 { font-family: var(--mono); font-size: 15px; font-weight: 600; }
+.mkpi div { background: transparent; border: 1px dashed var(--line); border-radius: 0; }
+.mkpi .v { font-family: var(--mono); font-size: 16px; color: var(--brand); }
+.locrow button { background: transparent; border: 1px solid var(--brand); color: var(--brand); border-radius: 0; font-family: var(--mono); }
+.locnote { background: transparent; border: 1px dashed var(--warn-line); border-radius: 0; color: var(--warn); }
+.loccaveat { border-top: 1px dashed var(--line2); font-size: 10.5px; }
+.foot { border-top: 1px dashed var(--line); font-size: 10.5px; }

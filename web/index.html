@@ -201,6 +201,8 @@ header{background:var(--card);border-bottom:1px solid var(--line);position:stick
   .chart{height:260px}
 }
 </style>
+<!-- 统一主题（Editorial）：必须排在基础样式之后才能覆盖布局；构建时内联进单文件 -->
+<link rel="stylesheet" href="themes/editorial.css">
 </head>
 <body>
 
@@ -331,6 +333,23 @@ const fmtPct = v => (v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1) + '%'
 const fmtQ = v => (v == null ? '—' : (v * 100).toFixed(0) + '%');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/* 主题感知：图表颜色从 CSS 变量读，这样换主题不用改 JS */
+function C(name, fallback) {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  } catch (e) { return fallback; }
+}
+function alpha(color, a) {
+  const h = String(color).replace('#', '');
+  if (h.length !== 6) return color;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function chartFont() {
+  return C('--chart-font', '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif');
+}
+
 function badge(level) {
   if (level === '低位' || level === '偏低') return 'b-low';
   if (level === '偏高' || level === '高位') return 'b-high';
@@ -425,28 +444,33 @@ function drawDist() {
   if (!el || typeof echarts === 'undefined') return;
   if (!S.distChart) S.distChart = echarts.init(el);
   const order = ['低位', '偏低', '正常', '偏高', '高位'];
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const color = {
-    '低位': dark ? '#4cc97a' : '#1e7e46',
-    '偏低': dark ? '#4cc97a' : '#5cb85c',
-    '正常': dark ? '#5b6573' : '#9aa7b4',
-    '偏高': dark ? '#e06c5c' : '#e07b39',
-    '高位': dark ? '#e06c5c' : '#c0392b'
+    '低位': C('--cheap', '#1e7e46'),
+    '偏低': C('--cheap', '#5cb85c'),
+    '正常': C('--sub', '#9aa7b4'),
+    '偏高': C('--dear', '#e07b39'),
+    '高位': C('--dear', '#c0392b')
   };
+  const axis = C('--line', '#e5e9f0');
+  const label = C('--sub', '#8b94a3');
+  const fg = C('--text', '#1b1f24');
+  const card = C('--card', '#fff');
+  const ff = chartFont();
   S.distChart.setOption({
     grid: { left: 6, right: 6, top: 18, bottom: 20, containLabel: true },
+    textStyle: { fontFamily: ff },
     xAxis: {
       type: 'category', data: order,
-      axisLine: { lineStyle: { color: dark ? '#26303b' : '#e5e9f0' } },
+      axisLine: { lineStyle: { color: axis } },
       axisTick: { show: false },
-      axisLabel: { color: dark ? '#9aa7b4' : '#8b94a3', fontSize: 10.5 }
+      axisLabel: { color: label, fontSize: 10.5 }
     },
     yAxis: { type: 'value', show: false },
     tooltip: {
       trigger: 'item',
-      backgroundColor: dark ? '#1a222b' : '#fff',
-      borderColor: dark ? '#26303b' : '#e5e9f0',
-      textStyle: { color: dark ? '#e6edf3' : '#1b1f24', fontSize: 12 },
+      backgroundColor: card,
+      borderColor: axis,
+      textStyle: { color: fg, fontSize: 12, fontFamily: ff },
       formatter: p => `${p.name}：<b>${p.value}</b> 个品种（${(p.value / (S.all.length || 1) * 100).toFixed(0)}%）`
     },
     series: [{
@@ -455,7 +479,7 @@ function drawDist() {
         value: S.all.filter(a => a.level === l).length,
         itemStyle: { color: color[l], borderRadius: [4, 4, 0, 0] }
       })),
-      label: { show: true, position: 'top', color: dark ? '#9aa7b4' : '#5b6573', fontSize: 10.5 }
+      label: { show: true, position: 'top', color: label, fontSize: 10.5 }
     }]
   }, true);
 }
@@ -582,7 +606,6 @@ function openDetail(name) {
 
 function drawChart(name, a, ref) {
   const pts = S.series[name];
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const el = $('chart');
   if (!pts || !pts.length) { el.innerHTML = '<div class="empty">该品种无序列数据</div>'; return; }
   if (S.chart) S.chart.dispose();
@@ -590,38 +613,44 @@ function drawChart(name, a, ref) {
 
   const xs = pts.map(p => p[0]);
   const ys = pts.map(p => p[1]);
-  const axis = dark ? '#26303b' : '#e5e9f0';
-  const label = dark ? '#9aa7b4' : '#8b94a3';
+  const axis = C('--line', '#e5e9f0');
+  const label = C('--sub', '#8b94a3');
+  const brand = C('--brand', '#0e7a5f');
+  const card = C('--card', '#fff');
+  const fg = C('--text', '#1b1f24');
+  const grid = C('--line2', '#f0f3f6');
+  const ff = chartFont();
 
   const markArea = (ref && ref.available) ? {
     silent: true,
     itemStyle: {
-      color: dark ? 'rgba(63,191,149,.20)' : 'rgba(14,122,95,.13)',
-      borderColor: dark ? 'rgba(63,191,149,.45)' : 'rgba(14,122,95,.30)',
+      color: alpha(brand, 0.13),
+      borderColor: alpha(brand, 0.30),
       borderWidth: 1
     },
     label: {
       show: true, position: 'insideTopLeft',
-      formatter: `往年同期 P25–P75`,
-      color: dark ? 'rgba(63,191,149,.95)' : 'rgba(14,122,95,.9)',
-      fontSize: 10
+      formatter: '往年同期 P25–P75',
+      color: alpha(brand, 0.92),
+      fontSize: 10, fontFamily: ff
     },
     data: [[{ yAxis: ref.p25 }, { yAxis: ref.p75 }]]
   } : undefined;
   const markLine = (ref && ref.available) ? {
     silent: true, symbol: 'none',
-    lineStyle: { type: 'dashed', color: dark ? '#3fbf95' : '#0e7a5f', width: 1 },
-    label: { formatter: '同期中位 ' + ref.median, color: dark ? '#3fbf95' : '#0e7a5f', fontSize: 10.5, position: 'insideEndTop' },
+    lineStyle: { type: 'dashed', color: brand, width: 1 },
+    label: { formatter: '同期中位 ' + ref.median, color: brand, fontSize: 10.5, position: 'insideEndTop', fontFamily: ff },
     data: [{ yAxis: ref.median }]
   } : undefined;
 
   S.chart.setOption({
     grid: { left: 8, right: 16, top: 26, bottom: 44, containLabel: true },
+    textStyle: { fontFamily: ff },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: dark ? '#1a222b' : '#fff',
+      backgroundColor: card,
       borderColor: axis,
-      textStyle: { color: dark ? '#e6edf3' : '#1b1f24', fontSize: 12 },
+      textStyle: { color: fg, fontSize: 12, fontFamily: ff },
       formatter: p => `${p[0].axisValue}<br/><b>${p[0].data} 元/${a.unit || '斤'}</b>`
     },
     xAxis: {
@@ -633,16 +662,16 @@ function drawChart(name, a, ref) {
       type: 'value', scale: true,
       name: `元/${a.unit || '斤'}`, nameTextStyle: { color: label, fontSize: 10.5 },
       axisLabel: { color: label, fontSize: 10.5 },
-      splitLine: { lineStyle: { color: dark ? '#1f2833' : '#f0f3f6' } }
+      splitLine: { lineStyle: { color: grid } }
     },
     dataZoom: [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 10, borderColor: axis }],
     series: [{
       type: 'line', data: ys, symbol: 'none', smooth: false,
-      lineStyle: { width: 1.8, color: dark ? '#3fbf95' : '#0e7a5f' },
+      lineStyle: { width: 1.8, color: brand },
       areaStyle: {
         color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: dark ? 'rgba(63,191,149,.22)' : 'rgba(14,122,95,.16)' },
-          { offset: 1, color: 'rgba(14,122,95,0)' }
+          { offset: 0, color: alpha(brand, 0.16) },
+          { offset: 1, color: alpha(brand, 0) }
         ])
       },
       markArea, markLine
